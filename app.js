@@ -167,7 +167,7 @@ function accountSheet(mode) {
   $('#acP').onkeydown = e => { if (e.key === 'Enter') accountGo(mode); };
   $('#acSwap').onclick = () => accountSheet(make ? 'in' : 'create');
   const f = $('#acForgot'); if (f) f.onclick = forgot;
-  setTimeout(() => $('#acE').focus(), 50);
+  setTimeout(() => $('#acE')?.focus(), 50);
 }
 function accNote(t, c = 'no') { const n = $('#acN'); if (n) { n.textContent = t; n.className = 'note ' + c; } }
 async function accountGo(mode) {
@@ -514,7 +514,7 @@ function newPlaylist() {
     }, () => route());
   };
   $('#plNext').onclick = go; $('#plN').onkeydown = e => { if (e.key === 'Enter') go(); };
-  setTimeout(() => { const i = $('#plN'); i.focus(); i.select(); }, 50);
+  setTimeout(() => { const i = $('#plN'); if (i) { i.focus(); i.select(); } }, 50);
 }
 
 function myListView(plId, keep) {
