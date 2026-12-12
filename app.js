@@ -319,11 +319,11 @@ function home() {
   V(`<section class="hm-top">${COURT}<div class="hm-in">
     <h1 class="h hm-hi">HI, <span class="lime">${esc(p.name.toUpperCase())}</span>!</h1>
     <p class="sub hm-sub">${st > 1 ? `${st}-day streak. Keep it going!` : p.stats.sessions ? 'Ready to practice?' : 'Let’s get on the ball!'}</p>
-    <button class="sow" id="hSow" aria-label="Skill of the week: ${esc(m.name)}">
+    <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}">
       <span class="sow-im" style="background-image:url('${posterUrl(v.c, 320)}')"><i>${SVG('<path d="M12 17v5M9 10.8V4h6v6.8l3 3.2H6z"/>')}</i></span>
       <span class="sow-tx"><span class="k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b><small>Picked by Coach · ${shortDay(s.mon)} to ${shortDay(s.sun)}</small>
         <span class="sow-n"><span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${n} of ${SKILL_WEEK_GOAL} this week</span></span></button>
-    <button class="btn main big" id="hGo">${ICON.play}${m.name.length <= 16 ? 'Practice ' + esc(m.name) : 'Practice this skill'} · 1 min</button>
+      <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
     <div class="stats"><div class="stat"><b>${st}</b><span>Day streak</span></div>
       <div class="stat"><b>${weekSessions(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div></div>
   </div></section>
