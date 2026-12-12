@@ -221,6 +221,8 @@ def test_footer_has_outline_icons_white_labels_and_logo_in_the_middle(open_app, 
     assert tabs.nth(2).get_attribute("data-tab") == "home" and "ffc-logo-341c823e.svg" in tabs.nth(2).inner_html()
     assert page.locator("#tabs svg.ti").count() == 4                      # line icons, no emoji
     assert page.eval_on_selector("#tabs button[data-tab=plan]", "b => getComputedStyle(b).color") == "rgb(255, 255, 255)"   # white labels
+    # nothing covers the top of the logo (the fade above the footer sits behind it)
+    assert page.evaluate("(() => { const r = document.querySelector('#tabs .tab-home img').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 4); return e && e.closest('.tab-home') !== null; })()")
     page.click("[data-tab=moves]")
     assert page.locator("[data-mv]").count() == 22
     page.click("#tabs .tab-home")
