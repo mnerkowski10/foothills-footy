@@ -311,7 +311,7 @@ function skillOfWeek() {   // Coach's pick for this week, from the list in data.
 }
 const sowDone = (p, s) => p.recent.filter(r => r.day >= s.mon && r.kind === 'move' && String(r.ref).split(':')[0] === s.id).length;
 const SVG = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const COURT = `<svg class="court" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect x="12" y="-80" width="366" height="580" rx="6"/><path d="M12 58H378"/><circle cx="195" cy="58" r="64"/><circle class="spot" cx="195" cy="58" r="4"/><path d="M95 500v-40a100 100 0 0 1 200 0v40"/></svg>`;
+const COURT = `<svg class="court" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g transform="rotate(-24 290 64)"><rect x="107" y="-300" width="366" height="660" rx="6"/><path d="M107 64H473"/><circle cx="290" cy="64" r="62"/><circle class="spot" cx="290" cy="64" r="4"/><path d="M190 360v-40a100 100 0 0 1 200 0v40"/></g></svg>`;   // tilted so no line sits under the greeting
 
 function home() {
   const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), w = planWeek(p), st = streakNow(p);
