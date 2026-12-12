@@ -21,17 +21,11 @@ a { color: var(--lime); }
 .sp-logo img { width: 150px; height: 150px; object-fit: contain; border-radius: 28px; animation: pulse 1.3s ease-in-out infinite; position: relative; z-index: 1; }
 .sp-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--lime); opacity: 0; animation: ring 1.3s ease-out infinite; }
 .sp-ring.r2 { animation-delay: .65s; }
-.sp-ball { position: relative; width: 46px; height: 74px; margin-top: 8px; }
-.sp-ball .ball { position: absolute; left: 0; top: 0; width: 46px; height: 46px; animation: bounce .65s cubic-bezier(.3,0,.7,1) infinite alternate, spin 1.3s linear infinite; }
-.sp-shadow { position: absolute; left: 8px; bottom: 0; width: 30px; height: 7px; border-radius: 50%; background: rgba(163,230,53,.35); animation: shadow .65s cubic-bezier(.3,0,.7,1) infinite alternate; }
-.sp-title { font-size: 40px; color: var(--txt); margin-top: 6px; }
+.sp-title { font-size: 40px; color: var(--txt); margin-top: 22px; }
 .sp-sub { margin: 0; color: var(--lime); font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: 12px; }
 @keyframes pulse { 0%,100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(163,230,53,0)); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 22px rgba(163,230,53,.75)); } }
 @keyframes ring { 0% { transform: scale(.8); opacity: .8; } 100% { transform: scale(1.5); opacity: 0; } }
-@keyframes bounce { from { transform: translateY(0); } to { transform: translateY(26px); } }
-@keyframes spin { to { rotate: 360deg; } }
-@keyframes shadow { from { transform: scale(.55); opacity: .4; } to { transform: scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sp-logo img, .sp-ring, .sp-ball .ball, .sp-shadow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-logo img, .sp-ring { animation: none; } }
 
 /* ---------- frame ---------- */
 .app { max-width: 620px; margin: 0 auto; min-height: 100dvh; padding-bottom: calc(76px + var(--safe-b)); }

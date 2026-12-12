@@ -26,11 +26,11 @@ def run_session(page):
         page.wait_for_timeout(60)
 
 
-def test_loading_screen_has_logo_and_ball(open_app):
+def test_loading_screen_has_logo_only(open_app):
     page = open_app()
     # The splash is removed once the app is ready; check its parts from the page source.
     html = page.evaluate("document.documentElement.outerHTML")
-    assert "ffsl-icon-512.png" in html and "ballsvg" in html
+    assert "ffsl-icon-512.png" in html and "sp-ring" in html and "ballsvg" not in html and "sp-ball" not in html
 
 
 def test_gate_then_create_account_and_first_player(open_app, fb):
