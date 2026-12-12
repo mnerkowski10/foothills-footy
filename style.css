@@ -204,8 +204,8 @@ input.in:focus { outline: 2px solid var(--lime); border-color: transparent; }
 .mv-vid { position: relative; margin: 0 -16px; cursor: pointer; background: #000; }
 .mv-vid .vid { width: 100%; height: min(64vh, 125vw); max-height: none; aspect-ratio: auto; object-fit: cover; border-radius: 0; }
 .mv-fade { position: absolute; left: 0; right: 0; top: 0; padding: 10px 12px 44px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; background: linear-gradient(rgba(0,0,0,.7), transparent); pointer-events: none; }
-.mv-fade .chips { margin: 0; pointer-events: auto; gap: 6px; }
-.mv-fade .chips button { padding: 6px 12px; background: rgba(20,20,20,.75); border-color: rgba(255,255,255,.18); backdrop-filter: blur(6px); }
+.mv-fade .chips { margin: 0; pointer-events: auto; gap: 5px; flex-wrap: nowrap; }
+.mv-fade .chips button { padding: 5px 10px; font-size: 12px; white-space: nowrap; background: rgba(20,20,20,.75); border-color: rgba(255,255,255,.18); backdrop-filter: blur(6px); }
 .mv-fade .chips button[aria-pressed="true"] { background: var(--lime); border-color: var(--lime); }
 .mv-paused { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.35); pointer-events: none; }
 .mv-paused svg { width: 70px; height: 70px; fill: var(--lime); }
