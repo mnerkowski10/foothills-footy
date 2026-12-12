@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Foothills Skills</title>
+<meta name="description" content="Foothills Futsal at-home skills: short daily ball-work sessions with coach videos, a 4-week plan and progress for every player.">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FF Skills">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Loading screen: the Foothills logo pulsing, with a soccer ball bouncing under it -->
+<div id="splash" class="splash" aria-label="Loading Foothills Skills">
+  <div class="sp-logo">
+    <span class="sp-ring"></span><span class="sp-ring r2"></span>
+    <img src="https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffsl-icon-512.png" alt="Foothills Futsal" width="150" height="150" onerror="this.onerror=null;this.src='icon-512.png'">
+  </div>
+  <div class="sp-ball" aria-hidden="true">
+    <svg viewBox="0 0 100 100" class="ball"><use href="#ballsvg"/></svg>
+    <span class="sp-shadow"></span>
+  </div>
+  <h1 class="sp-title">FOOTHILLS FUTSAL</h1>
+  <p class="sp-sub">At-home skills</p>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ballsvg" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="47" fill="#fff" stroke="#0a0a0a" stroke-width="3"/>
+    <polygon points="50,33 66,45 60,64 40,64 34,45" fill="#0a0a0a"/>
+    <polygon points="50,4 62,12 50,22 38,12" fill="#0a0a0a"/>
+    <polygon points="91,36 94,52 80,52 76,38" fill="#0a0a0a"/>
+    <polygon points="76,86 62,94 56,80 70,72" fill="#0a0a0a"/>
+    <polygon points="24,86 30,72 44,80 38,94" fill="#0a0a0a"/>
+    <polygon points="9,36 24,38 20,52 6,52" fill="#0a0a0a"/>
+    <path d="M50 22 L50 33 M66 45 L76 38 M60 64 L70 72 M40 64 L30 72 M34 45 L24 38" stroke="#0a0a0a" stroke-width="3"/>
+  </symbol>
+</svg>
+
+<main id="app" class="app" hidden>
+  <header class="top">
+    <img class="top-logo" src="https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffsl-icon-512.png" onerror="this.onerror=null;this.src='icon-192.png'" alt="" width="34" height="34">
+    <div class="top-t"><b>FOOTHILLS</b> <span>SKILLS</span></div>
+    <button class="who-btn" id="whoBtn" hidden aria-label="Switch player"><i></i><span></span></button>
+  </header>
+  <div id="view" class="view"></div>
+  <nav class="tabs" id="tabs" hidden>
+    <button data-tab="home"><span class="ti">&#9917;</span>Home</button>
+    <button data-tab="plan"><span class="ti">&#128197;</span>Plan</button>
+    <button data-tab="moves"><span class="ti">&#127916;</span>Moves</button>
+    <button data-tab="progress"><span class="ti">&#128200;</span>Progress</button>
+    <button data-tab="settings"><span class="ti">&#9881;&#65039;</span>Settings</button>
+  </nav>
+</main>
+
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-box"><div id="sheetBody"></div></div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
