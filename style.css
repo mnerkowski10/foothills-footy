@@ -246,3 +246,61 @@ input.in:focus { outline: 2px solid var(--lime); border-color: transparent; }
 .sow-go { width: 52px; height: 52px; box-shadow: 0 0 0 5px rgba(163,230,53,.15); }
 .sow-go svg { width: 20px; height: 20px; margin-left: 2px; }
 .tabs::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 56px; pointer-events: none; background: linear-gradient(rgba(10,10,10,0), rgba(10,10,10,.92)); }
+
+/* ---------- a player's own playlists ---------- */
+.pl-row { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.pl-row::-webkit-scrollbar { display: none; }
+.pl-card { flex: none; width: 150px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px; scroll-snap-align: start; }
+.pl-card b { display: block; font-size: 14px; margin: 8px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card small { display: block; color: var(--mut); font-size: 12px; margin: 2px 2px 2px; }
+.pl-cv { display: grid; place-items: center; height: 84px; border-radius: 10px; background: #222 center/cover no-repeat; }
+.pl-cv svg { width: 28px; height: 28px; fill: none; stroke: var(--lime); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pl-new { border-style: dashed; border-color: #3f3f3f; background: transparent; }
+.pl-new .pl-cv { background: rgba(163,230,53,.08); }
+.pl-new b { color: var(--lime); }
+
+.pl-head { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
+.pl-tt { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; }
+.pl-tt .k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--lime); }
+.pl-nm { display: flex; align-items: center; gap: 8px; }
+.pl-nm b { font-family: var(--head); font-weight: 400; font-size: 30px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-nm svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pl-time { flex: none; font-weight: 700; font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: #1a1a1a; }
+.pl-hero { position: relative; display: flex; align-items: flex-end; gap: 12px; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+  background: #222 center 70%/cover no-repeat; text-align: left; overflow: hidden; }
+.pl-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0) 35%, rgba(0,0,0,.85)); }
+.pl-hero > * { position: relative; }
+.pl-hero b { font-family: var(--head); font-weight: 400; font-size: 26px; line-height: 1; flex: 1; }
+.pl-up { position: absolute !important; top: 12px; left: 12px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: var(--lime); color: #0a0a0a; padding: 4px 9px; border-radius: 99px; }
+.pl-k { font-family: var(--body); font-weight: 700; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); margin: 18px 0 8px; }
+.pl-list { display: grid; gap: 8px; }
+.pl-it { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px; transition: transform .12s; touch-action: pan-y; }
+.pl-it.drag { transition: none; z-index: 2; position: relative; box-shadow: 0 10px 24px rgba(0,0,0,.6); border-color: var(--lime); }
+.pl-grip { flex: none; width: 28px; height: 44px; display: grid; place-items: center; background: none; border: 0; padding: 0; touch-action: none; cursor: grab; }
+.pl-grip svg { width: 18px; height: 18px; fill: var(--dim); stroke: none; }
+.pl-open { flex: none; padding: 0; border: 0; background: none; }
+.pl-open .thumb { width: 52px; height: 52px; border-radius: 9px; object-fit: cover; background: #222; display: block; }
+.pl-it .tx { flex: 1; min-width: 0; }
+.pl-it b { display: block; font-size: 14px; line-height: 1.2; margin-bottom: 4px; overflow-wrap: anywhere; }
+.pl-lvw { position: relative; display: inline-block; }
+.pl-lvw::after { content: '▾'; position: absolute; right: 8px; top: 50%; transform: translateY(-52%); font-size: 10px; color: var(--soft); pointer-events: none; }
+select.pl-lv { appearance: none; -webkit-appearance: none; border: 0; font: inherit; font-size: 11px; font-weight: 700; padding: 3px 22px 3px 9px; margin: 0; cursor: pointer; }
+select.pl-lv option { background: #171717; color: var(--txt); }
+.pl-step { flex: none; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 99px; background: #111; }
+.pl-step button { width: 30px; height: 32px; border: 0; background: none; color: var(--lime); font-size: 18px; font-weight: 700; padding: 0; }
+.pl-step button:disabled { color: var(--dim); }
+.pl-step b { font-size: 13px; margin: 0; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+.pl-x { flex: none; width: 30px; height: 32px; border: 0; background: none; padding: 0; display: grid; place-items: center; }
+.pl-x svg { width: 16px; height: 16px; fill: none; stroke: var(--mut); stroke-width: 2.2; stroke-linecap: round; }
+.pl-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 12px 0; padding: 14px; border-radius: 14px; border: 1.5px dashed #3f3f3f; background: none; color: var(--lime); font-weight: 700; font-size: 15px; }
+.pl-add svg { width: 20px; height: 20px; fill: none; stroke: var(--lime); stroke-width: 2.4; stroke-linecap: round; }
+.btn.big svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+.am-list { padding-bottom: 110px; }
+.am-it { cursor: pointer; }
+.am-it .thumb { width: 52px; height: 52px; }
+.am-ck { flex: none; width: 24px; height: 24px; accent-color: var(--lime); margin: 0 4px; }
+.am-it:has(.am-ck:checked) { border-color: var(--lime); }
+.am-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; padding: 10px 16px calc(14px + var(--safe-b)); background: linear-gradient(rgba(10,10,10,0), #0a0a0a 30%); }
+.am-bar .note { text-align: center; margin: 0 0 6px; min-height: 0; }
+.am-bar .btn { max-width: 520px; margin: 0 auto; display: flex; }

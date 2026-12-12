@@ -11,7 +11,7 @@ CORS = {
     "Access-Control-Allow-Headers": "authorization, content-type",
     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
 }
-PLAYER_KEYS = {"name", "color", "stats", "weeks", "moves", "badges", "recent", "created", "updatedAt"}
+PLAYER_KEYS = {"name", "color", "stats", "weeks", "moves", "badges", "recent", "playlists", "created", "updatedAt"}
 
 
 def plain(v):
