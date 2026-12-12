@@ -335,6 +335,12 @@ export const PLAN = [
 ];
 export const PLAN_TIMES = 3;   // sessions per week before moving up
 
+// Skill of the week: Coach's list, one move per week (Monday to Sunday), starting the week of Dec 7, 2026.
+// Change the list to change the picks. It starts over at the top after the last one.
+export const SKILL_WEEKS_START = '2026-12-07';
+export const SKILL_WEEKS = [['v-pull', 0], ['croqueta', 0], ['pull-back', 1], ['behind-leg', 0], ['hop-turn', 0], ['roll-across', 1], ['stop-go', 0], ['combo-pb-vp', 0]];
+export const SKILL_WEEK_GOAL = 3;   // times to practice it each week
+
 // Coach playlists
 export const FAVS = [
   { id: 'first-touches', name: 'First Touches', level: 'Easy', blurb: 'Eight easy sole moves, 45 seconds each. Great for the youngest players.',

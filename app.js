@@ -1,7 +1,7 @@
 // Foothills Skills & Drills: at-home futsal skills app. Plain JavaScript, no build step.
 // Accounts and progress use Firebase over REST (Auth + Firestore), the same way Make 24 does.
 import { firebaseConfig } from './firebase/config.js';
-import { MOVES, MOVE, SECTIONS, PLAN, PLAN_TIMES, FAVS, BADGES, LOGO, videoUrl, posterUrl, voiceUrl } from './data.js';
+import { MOVES, MOVE, SECTIONS, PLAN, PLAN_TIMES, FAVS, BADGES, LOGO, SKILL_WEEKS, SKILL_WEEKS_START, SKILL_WEEK_GOAL, videoUrl, posterUrl, voiceUrl } from './data.js';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -300,26 +300,46 @@ function firstPlayer() {
   wirePlayerForm(null, () => route());
 }
 
+const ymd = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const monday = (k = dayKey()) => dayAdd(k, -((ymd(k).getDay() + 6) % 7));
+const shortDay = k => ymd(k).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+function skillOfWeek() {   // Coach's pick for this week, from the list in data.js
+  const mon = monday(), n = SKILL_WEEKS.length;
+  const wk = Math.round((ymd(mon) - ymd(monday(SKILL_WEEKS_START))) / 6048e5);
+  const [id, v] = SKILL_WEEKS[((wk % n) + n) % n];
+  return { id, v, mon, sun: dayAdd(mon, 6) };
+}
+const sowDone = (p, s) => p.recent.filter(r => r.day >= s.mon && r.kind === 'move' && String(r.ref).split(':')[0] === s.id).length;
+const SVG = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const COURT = `<svg class="court" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect x="12" y="-80" width="366" height="580" rx="6"/><path d="M12 58H378"/><circle cx="195" cy="58" r="64"/><circle class="spot" cx="195" cy="58" r="4"/><path d="M95 500v-40a100 100 0 0 1 200 0v40"/></svg>`;
+
 function home() {
-  const p = cur(), w = planWeek(p);
-  const hero = w ? `<div class="hero"><div class="k">4-week plan · Week ${w.n}</div><h2>${esc(w.title)}</h2><p>${esc(w.blurb)}</p>
-      <div class="pips" aria-label="${p.weeks['w' + w.n] || 0} of ${PLAN_TIMES} sessions done">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < (p.weeks['w' + w.n] || 0) ? 'on' : ''}"></i>`).join('')}</div>
-      <button class="btn main big" id="hStart">Start session ${(p.weeks['w' + w.n] || 0) + 1} of ${PLAN_TIMES} · ${sessMins(w.items)} min</button></div>`
-    : `<div class="hero"><div class="k">4-week plan</div><h2>You finished the plan! 🏆</h2><p>Keep it going with a coach playlist, or do Week 4 again.</p>
-      <button class="btn main big" id="hAgain">Do Week 4 again</button></div>`;
-  V(`<h1 class="h">HI, <span class="lime">${esc(p.name.toUpperCase())}</span>!</h1>
-    <p class="sub">${p.stats.sessions ? 'Ready for today’s session?' : '10 minutes. 3 times a week. 4 weeks. Let’s go!'}</p>
-    <div class="stats"><div class="stat"><b>${streakNow(p)}</b><span>Day streak</span></div>
+  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), w = planWeek(p), st = streakNow(p);
+  const goTo = id => posterUrl(vOf(id.id, id.v).c, 320);
+  V(`<section class="hm-top">${COURT}<div class="hm-in">
+    <h1 class="h hm-hi">HI, <span class="lime">${esc(p.name.toUpperCase())}</span>!</h1>
+    <p class="sub hm-sub">${st > 1 ? `${st}-day streak. Keep it going!` : p.stats.sessions ? 'Ready to practice?' : 'Let’s get on the ball!'}</p>
+    <button class="sow" id="hSow" aria-label="Skill of the week: ${esc(m.name)}">
+      <span class="sow-im" style="background-image:url('${posterUrl(v.c, 320)}')"><i>${SVG('<path d="M12 17v5M9 10.8V4h6v6.8l3 3.2H6z"/>')}</i></span>
+      <span class="sow-tx"><span class="k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b><small>Picked by Coach · ${shortDay(s.mon)} to ${shortDay(s.sun)}</small>
+        <span class="sow-n"><span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${n} of ${SKILL_WEEK_GOAL} this week</span></span></button>
+    <button class="btn main big" id="hGo">${ICON.play}${m.name.length <= 16 ? 'Practice ' + esc(m.name) : 'Practice this skill'} · 1 min</button>
+    <div class="stats"><div class="stat"><b>${st}</b><span>Day streak</span></div>
       <div class="stat"><b>${weekSessions(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div></div>
-    ${hero}
-    <h2 class="sec-t">COACH PLAYLISTS</h2>
-    <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(vOf(f.items[0].id, f.items[0].v).c, 320)}">
-      <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>
-    <h2 class="sec-t">ONE MOVE AT A TIME</h2>
-    <button class="item" id="hMoves"><span class="dot" style="--c:#262626;width:64px;height:64px;font-size:28px">🎬</span>
-      <span class="tx"><b>Move library</b><small>${MOVES.length} moves with Coach’s videos and steps</small></span><span class="go">›</span></button>`);
-  const s = $('#hStart'); if (s) s.onclick = () => startSession({ kind: 'plan', ref: 'w' + w.n, name: 'Week ' + w.n + ': ' + w.title, items: w.items });
-  const a = $('#hAgain'); if (a) a.onclick = () => { const w4 = PLAN[3]; startSession({ kind: 'plan', ref: 'w4', name: 'Week 4: ' + w4.title, items: w4.items }); };
+  </div></section>
+  <h2 class="sec-t">PICK A PLAYLIST</h2>
+  <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${goTo(f.items[0])}">
+    <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>
+  <h2 class="sec-t">MORE WAYS TO TRAIN</h2>
+  <div class="list">
+    <button class="item" id="hPlan"><span class="ico">${SVG('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>')}</span>
+      <span class="tx"><b>4-week plan</b><small>${w ? `Week ${w.n}: ${esc(w.title)} · ${Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES)} of ${PLAN_TIMES} done` : 'You finished the plan! 🏆'}</small></span><span class="go">›</span></button>
+    <button class="item" id="hMoves"><span class="ico">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
+      <span class="tx"><b>Move library</b><small>${MOVES.length} moves with Coach’s videos and steps</small></span><span class="go">›</span></button></div>`);
+  const sowQ = SKILL_WEEKS.map(([id, v]) => ({ id, v }));
+  $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
+  $('#hGo').onclick = () => startSession({ kind: 'move', ref: s.id + ':' + s.v, name: m.name, items: [{ id: s.id, v: s.v, secs: 60 }] });
+  $('#hPlan').onclick = () => { TAB = 'plan'; route(); };
   $('#hMoves').onclick = () => { TAB = 'moves'; route(); };
   $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
 }
@@ -335,7 +355,7 @@ function listView(f) {   // a coach playlist or a plan week, before you start
       <span class="tx"><b>${i + 1}. ${esc(m.name)}</b><small>${lvlTag(v.l)}${it.secs} seconds</small></span><span class="go">›</span></button>`; }).join('')}</div>`);
   $('#lBack').onclick = () => route();
   $('#lGo').onclick = () => startSession({ kind: isWeek ? 'plan' : 'fav', ref: isWeek ? 'w' + f.n : f.id, name: isWeek ? 'Week ' + f.n + ': ' + f.title : f.name, items: f.items });
-  $('#view').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveView(b.dataset.mv, +b.dataset.v, () => listView(f)));
+  $('#view').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveView(b.dataset.mv, +b.dataset.v, () => listView(f), f.items, isWeek ? 'Week ' + f.n : f.name));
 }
 
 function planView() {
@@ -358,14 +378,19 @@ function movesView() {
       return `<button class="item" data-mv="${m.id}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
         <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}${n ? ' · done ' + n + '×' : ''}</small></span><span class="go">›</span></button>`;
     }).join('')}</div>`).join('')}`);
-  $('#view').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveView(b.dataset.mv, 0, () => route()));
+  $('#view').querySelectorAll('[data-mv]').forEach(b => { const m = MOVE[b.dataset.mv], sec = SECTIONS.find(x => x.id === m.sec);
+    b.onclick = () => moveView(m.id, 0, () => route(), MOVES.filter(x => x.sec === m.sec).map(x => ({ id: x.id, v: 0 })), sec.name); });
 }
 
-function moveView(id, vi, back) {
-  const m = MOVE[id], p = cur();
-  let view = 'coach';
+let mvObs = null;
+function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the club site's H1 player
+  const p = cur();
+  queue = queue && queue.length ? queue : [{ id, v: vi }];
+  let view = 'coach', tab = 'steps', speed = 1;
+  const leave = () => { voice.stop(); if (mvObs) mvObs.disconnect(); $('#tabs').hidden = false; };
   const draw = () => {
-    const v = m.v[vi];
+    const m = MOVE[id], v = m.v[vi];
+    let qi = queue.findIndex(q => q.id === id && q.v === vi); if (qi < 0) qi = queue.findIndex(q => q.id === id);
     const angles = [['coach', 'Coach']];
     if (m.fp && v.l === 'Easy') angles.push(['me', 'My view']);
     if (v.me) angles.push(['me', 'My view']);
@@ -373,23 +398,83 @@ function moveView(id, vi, back) {
     if (!angles.some(a => a[0] === view)) view = 'coach';
     const clip = view === 'me' ? (v.me || m.fp) : view === 'side' ? v.side : v.c;
     const st = p.moves[id + ':' + vi];
-    V(`<button class="back" id="mBack">‹ Back</button>
-      <h1 class="h">${esc(m.name.toUpperCase())}</h1>
-      ${m.v.length > 1 ? `<div class="chips" id="mLv">${m.v.map((x, i) => `<button data-i="${i}" aria-pressed="${i === vi}">${esc(x.l)}</button>`).join('')}</div>` : `<div class="chips">${lvlTag(v.l)}</div>`}
-      <video class="vid" id="mVid" src="${videoUrl(clip)}" poster="${posterUrl(clip === v.c ? v.c : m.v[vi].c, 640)}" playsinline muted loop autoplay controls preload="metadata"></video>
-      ${angles.length > 1 ? `<div class="chips" id="mAng">${angles.map(([k, l]) => `<button data-a="${k}" aria-pressed="${k === view}">${l}</button>`).join('')}</div>` : ''}
-      <p style="font-size:16px;line-height:1.45;margin:12px 0 4px"><b>${esc(v.d)}</b></p>
-      <ol class="steps">${(v.s || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-      ${v.pic ? `<div class="tip"><b>Picture it</b>${esc(v.pic)}</div>` : ''}
-      ${v.tip ? `<div class="tip"><b>Pro tip</b>${esc(v.tip)}</div>` : ''}
-      ${v.up ? `<div class="tip"><b>Level up</b>${esc(v.up)}</div>` : ''}
-      <div class="row" style="margin-top:14px"><button class="btn" id="mHear">🔊 Hear Coach</button><button class="btn main" id="mGo">Practice · 1 min</button></div>
-      <p class="sub" style="text-align:center;margin-top:12px">${st ? `${esc(p.name)} has done this ${st.n}× (${mins(st.sec) || '<1'} min)` : `${esc(p.name)} hasn’t practiced this one yet`}</p>`);
-    $('#mBack').onclick = () => { voice.stop(); back(); };
+    const tips = [['Picture it', v.pic], ['Pro tip', v.tip], ['Level up', v.up]].filter(t => t[1]);
+    if (!tips.length) tab = 'steps';
+    const segs = queue.length > 1 && queue.length <= 12 ? queue.length : 1, cs = segs > 1 ? qi : 0;
+    if (mvObs) mvObs.disconnect();
+    $('#tabs').hidden = true;
+    V(`<div class="mv">
+      <div class="mv-bar"><button class="ib" id="mBack" aria-label="Back">${ICON.back}</button>
+        <span class="mv-ctx">${esc(ctx || 'Move library')}${queue.length > 1 && qi >= 0 ? ` · ${qi + 1} of ${queue.length}` : ''}</span></div>
+      <div class="mv-vid" id="mTap">
+        <video class="vid" id="mVid" src="${videoUrl(clip)}" poster="${posterUrl(clip === v.c ? v.c : m.v[vi].c, 640)}" playsinline muted loop autoplay preload="metadata"></video>
+        <div class="mv-fade">${m.v.length > 1 ? `<div class="chips" id="mLv">${m.v.map((x, i) => `<button data-i="${i}" aria-pressed="${i === vi}">${esc(x.l)}</button>`).join('')}</div>` : `<div class="chips">${lvlTag(v.l)}</div>`}
+          ${angles.length > 1 ? `<div class="chips mv-ang" id="mAng">${angles.map(([k, l]) => `<button data-a="${k}" aria-pressed="${k === view}">${l}</button>`).join('')}</div>` : ''}</div>
+        <span class="mv-paused" aria-hidden="true">${ICON.play}</span></div>
+      <div class="mv-ctrl">
+        <div class="mv-prog" id="mProg" style="--n:${segs}">${Array.from({ length: segs }, (_, i) => `<i class="${i < cs ? 'full' : ''}">${i === cs ? '<b id="mFill"></b>' : ''}</i>`).join('')}</div>
+        <div class="mv-btns">
+          <button class="rb" id="mPrev" aria-label="Previous move" ${qi <= 0 ? 'disabled' : ''}>${ICON.prev}</button>
+          <button class="rb main" id="mPlay" aria-label="Pause">${ICON.pause}</button>
+          <button class="rb" id="mNext" aria-label="Next move" ${qi < 0 || qi >= queue.length - 1 ? 'disabled' : ''}>${ICON.next}</button>
+          <span class="mv-time" id="mTime">0:00 / 0:00</span>
+          <button class="spd" id="mSpd" aria-label="Playback speed" aria-pressed="${speed !== 1}">${speed === 1 ? '1×' : '0.5×'}</button>
+          <button class="ib sm" id="mFs" aria-label="Full screen">${ICON.fs}</button></div></div>
+      <div class="mv-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
+        <button class="ib" id="mHear" aria-pressed="false" aria-label="Hear Coach read the steps">${ICON.sound}</button></div>
+      <p class="mv-done">${lvlTag(v.l)}${st ? `${esc(p.name)} has done this ${st.n}× (${mins(st.sec) || '<1'} min)` : `${esc(p.name)} hasn’t practiced this one yet`}</p>
+      <button class="btn main big" id="mGo">${ICON.play}Practice · 1 min</button>
+      <div class="mv-tabs" role="tablist"><button role="tab" data-t="steps" aria-selected="${tab === 'steps'}">Steps</button>${tips.length ? `<button role="tab" data-t="tips" aria-selected="${tab === 'tips'}">Coach tips</button>` : ''}</div>
+      <div id="mSteps" ${tab === 'steps' ? '' : 'hidden'}><p class="mv-d">${esc(v.d)}</p><ol class="steps">${(v.s || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
+      <div id="mTips" ${tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div>
+      ${queue.length > 1 ? `<h2 class="sec-t">UP NEXT</h2><div class="list">${queue.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
+        <button class="item${i === qi ? ' now' : ''}" data-q="${i}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(qv.c, 320)}">
+        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${i === qi ? '<span class="lime">Now</span>' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div>` : ''}
+      <div class="mini" id="mMini" hidden><img alt="" src="${posterUrl(v.c, 320)}"><b>${esc(m.name)}</b>
+        <button class="rb main" id="mMPlay" aria-label="Pause">${ICON.pause}</button>
+        <button class="rb" id="mMNext" aria-label="Next move" ${qi < 0 || qi >= queue.length - 1 ? 'disabled' : ''}>${ICON.next}</button></div>
+    </div>`);
+    const vid = $('#mVid'), go = i => { voice.stop(); id = queue[i].id; vi = queue[i].v; draw(); };
+    vid.playbackRate = speed;
+    const sync = () => {
+      const on = !vid.paused; $('#mTap').classList.toggle('paused', !on);
+      for (const b of [$('#mPlay'), $('#mMPlay')]) { b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+    };
+    const toggle = () => { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); };
+    vid.addEventListener('play', sync); vid.addEventListener('pause', sync);
+    vid.addEventListener('timeupdate', () => {
+      const d = vid.duration || 0, t = vid.currentTime || 0;
+      $('#mTime').textContent = fmt(Math.floor(t)) + ' / ' + fmt(Math.round(d));
+      const f = $('#mFill'); if (f) f.style.width = (d ? t / d * 100 : 0) + '%';
+    });
+    vid.addEventListener('loadedmetadata', () => { $('#mTime').textContent = '0:00 / ' + fmt(Math.round(vid.duration || 0)); });
+    $('#mTap').onclick = e => { if (!e.target.closest('button')) toggle(); };
+    $('#mPlay').onclick = toggle; $('#mMPlay').onclick = toggle;
+    $('#mPrev').onclick = () => go(qi - 1);
+    $('#mNext').onclick = () => go(qi + 1); $('#mMNext').onclick = () => go(qi + 1);
+    $('#mSpd').onclick = () => { speed = speed === 1 ? .5 : 1; vid.playbackRate = speed; const b = $('#mSpd'); b.textContent = speed === 1 ? '1×' : '0.5×'; b.setAttribute('aria-pressed', speed !== 1); };
+    $('#mFs').onclick = () => { if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {}); else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen(); };
+    $('#mProg').onclick = e => { const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      if (segs > 1) { const i = Math.min(segs - 1, Math.floor(x * segs)); if (i !== qi) return go(i); }
+      if (vid.duration) vid.currentTime = (segs > 1 ? x * segs - qi : x) * vid.duration; };
+    const hear = $('#mHear');
+    hear.onclick = () => {
+      if (hear.getAttribute('aria-pressed') === 'true') { voice.stop(); hear.setAttribute('aria-pressed', 'false'); return; }
+      voice.play(v.voice); hear.setAttribute('aria-pressed', 'true');
+      if (voice.a) voice.a.onended = () => hear.setAttribute('aria-pressed', 'false');
+    };
+    $('#mBack').onclick = () => { leave(); back(); };
     const lv = $('#mLv'); if (lv) lv.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { vi = +b.dataset.i; voice.stop(); draw(); } };
     const an = $('#mAng'); if (an) an.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { view = b.dataset.a; draw(); } };
-    $('#mHear').onclick = () => voice.play(v.voice);
-    $('#mGo').onclick = () => { voice.stop(); startSession({ kind: 'move', ref: id + ':' + vi, name: m.name, items: [{ id, v: vi, secs: 60 }], back: () => moveView(id, vi, back) }); };
+    $('#view').querySelector('.mv-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t;
+      $('#view').querySelectorAll('.mv-tabs [data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); $('#mSteps').hidden = tab !== 'steps'; $('#mTips').hidden = tab !== 'tips'; };
+    $('#view').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { if (+b.dataset.q !== qi) go(+b.dataset.q); });
+    $('#mGo').onclick = () => { leave(); vid.pause(); startSession({ kind: 'move', ref: id + ':' + vi, name: m.name, items: [{ id, v: vi, secs: 60 }], back: () => moveView(id, vi, back, queue, ctx) }); };
+    if ('IntersectionObserver' in window) {
+      mvObs = new IntersectionObserver(([en]) => { const mini = $('#mMini'); if (mini) mini.hidden = en.isIntersecting; }, { threshold: 0.15 });
+      mvObs.observe($('#mTap'));
+    }
+    sync();
   };
   draw();
 }
@@ -516,6 +601,10 @@ const ICON = {
   mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5 9 12l10 7z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
+  fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
 function drawPlay() {
   const it = P.items[P.i], m = MOVE[it.id], v = vOf(it.id, it.v), el = $('#play');
