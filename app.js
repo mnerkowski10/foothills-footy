@@ -40,7 +40,7 @@ const hasAccount = () => !!(S.auth && S.auth.email);
 function newPlayer(name, color) {
   const now = Date.now();
   return { id: rid(10), name, color, created: now, updatedAt: now, dirty: true,
-    stats: { sessions: 0, secs: 0, streak: 0, best: 0, lastDay: '' }, weeks: {}, moves: {}, badges: {}, recent: [] };
+    stats: { sessions: 0, secs: 0, streak: 0, best: 0, lastDay: '' }, weeks: {}, moves: {}, badges: {}, recent: [], playlists: [] };
 }
 const streakNow = p => { const d = p.stats.lastDay, t = dayKey(); return d === t || d === dayAdd(t, -1) ? p.stats.streak : 0; };
 const weekSessions = p => { const from = dayAdd(dayKey(), -6); return p.recent.filter(r => r.day >= from).length; };
@@ -93,7 +93,7 @@ const fromV = v => 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? 
 const fromF = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, fromV(v)]));
 const offline = e => !e || !e.status;
 
-const FIELDS = ['name', 'color', 'stats', 'weeks', 'moves', 'badges', 'recent', 'created', 'updatedAt'];
+const FIELDS = ['name', 'color', 'stats', 'weeks', 'moves', 'badges', 'recent', 'playlists', 'created', 'updatedAt'];
 const pPath = id => `/users/${S.auth.uid}/players/${id}`;
 async function pushPlayer(p) {
   if (!signedIn() || !ONLINE) return;
@@ -119,6 +119,8 @@ async function pullPlayers() {
 function fill(p) {   // make sure older or partial documents have every part
   p.stats = Object.assign({ sessions: 0, secs: 0, streak: 0, best: 0, lastDay: '' }, p.stats || {});
   p.weeks = p.weeks || {}; p.moves = p.moves || {}; p.badges = p.badges || {}; p.recent = p.recent || [];
+  p.playlists = (p.playlists || []).filter(pl => pl && pl.id).map(pl => ({ ...pl, name: pl.name || 'My playlist',
+    items: (pl.items || []).filter(it => MOVE[it.id]).map(it => ({ id: it.id, v: MOVE[it.id].v[it.v] ? it.v : 0, secs: +it.secs || 60 })) }));
   return p;
 }
 S.players.forEach(fill);
@@ -267,7 +269,7 @@ function chrome(showTabs) {
 }
 $('#whoBtn').onclick = whoSheet;
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { TAB = b.dataset.tab; route(); } };
-const V = html => { $('#view').innerHTML = html; window.scrollTo(0, 0); };
+const V = (html, keep) => { const y = scrollY; $('#view').innerHTML = html; window.scrollTo(0, keep ? y : 0); };
 
 function route() {
   if (!signedIn() && !S.local) return gate();
@@ -327,6 +329,10 @@ function home() {
     <div class="stats"><div class="stat"><b>${st}</b><span>Day streak</span></div>
       <div class="stat"><b>${weekSessions(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div></div>
   </div></section>
+  <h2 class="sec-t">MY PLAYLISTS</h2>
+  <div class="pl-row">${p.playlists.map(pl => `<button class="pl-card" data-my="${pl.id}"><span class="pl-cv"${pl.items[0] ? ` style="background-image:url('${goTo(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
+    <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}
+    ${p.playlists.length < PL_MAX ? `<button class="pl-card pl-new" id="hNew"><span class="pl-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}</div>
   <h2 class="sec-t">PICK A PLAYLIST</h2>
   <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${goTo(f.items[0])}">
     <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>
@@ -342,6 +348,8 @@ function home() {
   $('#hPlan').onclick = () => { TAB = 'plan'; route(); };
   $('#hMoves').onclick = () => { TAB = 'moves'; route(); };
   $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
+  $('#view').querySelectorAll('[data-my]').forEach(b => b.onclick = () => myListView(b.dataset.my));
+  const nw = $('#hNew'); if (nw) nw.onclick = newPlaylist;
 }
 
 function listView(f) {   // a coach playlist or a plan week, before you start
@@ -474,6 +482,149 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
       mvObs = new IntersectionObserver(([en]) => { const mini = $('#mMini'); if (mini) mini.hidden = en.isIntersecting; }, { threshold: 0.15 });
       mvObs.observe($('#mTap'));
     }
+    sync();
+  };
+  draw();
+}
+
+/* ---------- a player's own playlists (laid out like the club site's playlist panel) ---------- */
+const PL_MAX = 20, PL_MOVES = 30, SECS_STEP = 15, SECS_MIN = 15, SECS_MAX = 300;
+const plSecs = pl => pl.items.reduce((a, it) => a + it.secs, 0);
+const plOf = id => (cur().playlists || []).find(x => x.id === id);
+let plT = null;
+function plSave(now) {   // a few quick taps on the time buttons become one save
+  const p = cur(); p.updatedAt = Date.now(); p.dirty = true; saveAll();
+  clearTimeout(plT); if (now) pushPlayer(p); else plT = setTimeout(() => pushPlayer(p), 800);
+}
+const GRIP = SVG('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 'grip');
+const PEN = SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>');
+
+function newPlaylist() {
+  const p = cur();
+  sheet(`<h2>New playlist</h2><p class="sub">Name it, then pick the moves ${esc(p.name)} wants to practice.</p>
+    <label class="f" for="plN">Playlist name</label><input class="in" id="plN" maxlength="30" autocomplete="off" value="${esc(p.name)}’s playlist">
+    <p class="note" id="plNote"></p><button class="btn main big" id="plNext">Pick moves</button><button class="btn big" data-close style="margin-top:10px">Cancel</button>`);
+  const go = () => {
+    const name = $('#plN').value.trim().slice(0, 30);
+    if (!name) { $('#plNote').textContent = 'Give the playlist a name first.'; $('#plNote').className = 'note no'; return; }
+    sheetClose();
+    addMovesView(0, picks => {
+      const pl = { id: rid(8), name, items: picks, at: Date.now() };
+      p.playlists.push(pl); plSave(true); toast('Playlist saved'); myListView(pl.id);
+    }, () => route());
+  };
+  $('#plNext').onclick = go; $('#plN').onkeydown = e => { if (e.key === 'Enter') go(); };
+  setTimeout(() => { const i = $('#plN'); i.focus(); i.select(); }, 50);
+}
+
+function myListView(plId, keep) {
+  const p = cur(), pl = plOf(plId);
+  if (!pl) { TAB = 'home'; return route(); }
+  const items = pl.items, first = items[0], y = keep ? scrollY : 0;
+  chrome(true);
+  const row = (it, i) => { const m = MOVE[it.id], v = vOf(it.id, it.v); return `<div class="pl-it" data-i="${i}">
+    <button class="pl-grip" data-g="${i}" aria-label="Reorder ${esc(m.name)}. Drag, or use the up and down arrow keys.">${GRIP}</button>
+    <button class="pl-open" data-open="${i}" aria-label="Watch ${esc(m.name)}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(v.c, 320)}"></button>
+    <span class="tx"><b>${esc(m.name)}</b>${m.v.length > 1
+      ? `<span class="pl-lvw"><select class="pl-lv tag ${esc(v.l)}" data-lv="${i}" aria-label="Level for ${esc(m.name)}">${m.v.map((x, j) => `<option value="${j}" ${j === it.v ? 'selected' : ''}>${esc(x.l)}</option>`).join('')}</select></span>`
+      : lvlTag(v.l)}</span>
+    <span class="pl-step"><button data-dn="${i}" aria-label="Less time for ${esc(m.name)}" ${it.secs <= SECS_MIN ? 'disabled' : ''}>−</button><b>${fmt(it.secs)}</b><button data-up="${i}" aria-label="More time for ${esc(m.name)}" ${it.secs >= SECS_MAX ? 'disabled' : ''}>+</button></span>
+    <button class="pl-x" data-rm="${i}" aria-label="Remove ${esc(m.name)}">${ICON.close}</button></div>`; };
+  V(`<div class="pl-head"><button class="ib" id="plBack" aria-label="Back">${ICON.back}</button>
+      <button class="pl-tt" id="plRen" aria-label="Rename or delete this playlist"><span class="k">My playlist</span><span class="pl-nm"><b>${esc(pl.name.toUpperCase())}</b>${PEN}</span></button>
+      <span class="pl-time" id="plTime">${fmt(plSecs(pl))}</span></div>
+    ${first ? `<button class="pl-hero" id="plHero" style="background-image:url('${posterUrl(vOf(first.id, first.v).c, 640)}')" aria-label="Play all, starting with ${esc(MOVE[first.id].name)}">
+        <span class="pl-up">Up first</span><span class="rb main">${ICON.play}</span><b>${esc(MOVE[first.id].name.toUpperCase())}</b></button>
+      <h2 class="pl-k">${items.length > 1 ? 'Your moves · drag to reorder' : 'Your moves'}</h2><div class="pl-list" id="plList">${items.map(row).join('')}</div>`
+    : `<p class="empty">No moves yet. Add a few from the library.</p>`}
+    ${items.length < PL_MOVES ? `<button class="pl-add" id="plAdd">${SVG('<path d="M12 5v14M5 12h14"/>')}Add moves</button>` : ''}
+    ${first ? `<button class="btn main big" id="plGo">${ICON.play}Play all · ${fmt(plSecs(pl))}</button>` : ''}`);
+  if (y) scrollTo(0, y);
+  const redraw = (now, focus) => { plSave(now); myListView(pl.id, true); if (focus) { const b = $(focus); if (b) b.focus(); } };
+  const play = () => startSession({ kind: 'mine', ref: pl.id, name: pl.name, items: items.map(it => ({ ...it })), back: () => myListView(pl.id) });
+  $('#plBack').onclick = () => { TAB = 'home'; route(); };
+  $('#plRen').onclick = () => renamePlaylist(pl);
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#plHero', play); on('#plGo', play);
+  on('#plAdd', () => addMovesView(items.length, picks => { items.push(...picks); plSave(true); toast(picks.length + ' move' + (picks.length === 1 ? '' : 's') + ' added'); myListView(pl.id); }, () => myListView(pl.id)));
+  const list = $('#plList'); if (!list) return;
+  list.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.open) { const i = +b.dataset.open; return moveView(items[i].id, items[i].v, () => myListView(pl.id), items, pl.name); }
+    if (b.dataset.up || b.dataset.dn) {
+      const i = +(b.dataset.up || b.dataset.dn), it = items[i];
+      it.secs = Math.min(SECS_MAX, Math.max(SECS_MIN, it.secs + (b.dataset.up ? SECS_STEP : -SECS_STEP)));
+      return redraw(false, `[data-${b.dataset.up ? 'up' : 'dn'}="${i}"]`);
+    }
+    if (b.dataset.rm) { items.splice(+b.dataset.rm, 1); return redraw(true); }
+  };
+  list.onchange = e => { const s = e.target.closest('[data-lv]'); if (s) { items[+s.dataset.lv].v = +s.value; redraw(true, `[data-lv="${s.dataset.lv}"]`); } };
+  list.onkeydown = e => {   // keyboard reorder on the grip
+    const g = e.target.closest('[data-g]'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const i = +g.dataset.g, j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= items.length) return;
+    [items[i], items[j]] = [items[j], items[i]]; redraw(true, `[data-g="${j}"]`);
+  };
+  list.onpointerdown = e => {   // drag a row by its grip
+    const g = e.target.closest('[data-g]'); if (!g || items.length < 2) return;
+    e.preventDefault();
+    const rowEl = g.closest('.pl-it'), rows = [...list.children], from = +g.dataset.g, step = rowEl.offsetHeight + 8, y0 = e.clientY;
+    let to = from;
+    try { g.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ }
+    rowEl.classList.add('drag');
+    const move = ev => {
+      const dy = ev.clientY - y0; rowEl.style.transform = `translateY(${dy}px)`;
+      to = Math.max(0, Math.min(items.length - 1, from + Math.round(dy / step)));
+      rows.forEach((r, j) => { if (r !== rowEl) r.style.transform = from < to && j > from && j <= to ? `translateY(${-step}px)` : from > to && j < from && j >= to ? `translateY(${step}px)` : ''; });
+    };
+    const up = () => {
+      g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+      if (to !== from) { const [x] = items.splice(from, 1); items.splice(to, 0, x); redraw(true); } else myListView(pl.id, true);
+    };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  };
+}
+
+function renamePlaylist(pl) {
+  sheet(`<h2>Rename playlist</h2><label class="f" for="plN">Playlist name</label><input class="in" id="plN" maxlength="30" autocomplete="off" value="${esc(pl.name)}">
+    <p class="note" id="plNote"></p><button class="btn main big" id="plSv">Save</button>
+    <button class="btn red big" id="plDel" style="margin-top:10px">Delete this playlist</button>`);
+  const go = () => {
+    const name = $('#plN').value.trim().slice(0, 30);
+    if (!name) { $('#plNote').textContent = 'Give the playlist a name first.'; $('#plNote').className = 'note no'; return; }
+    pl.name = name; plSave(true); sheetClose(); myListView(pl.id, true);
+  };
+  $('#plSv').onclick = go; $('#plN').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#plDel').onclick = () => {
+    sheet(`<h2>Delete ${esc(pl.name)}?</h2><p class="sub">The playlist goes away. Your progress on its moves stays.</p>
+      <div class="row"><button class="btn" data-close>Keep</button><button class="btn red" id="plDelGo">Delete</button></div>`);
+    $('#plDelGo').onclick = () => { const p = cur(); p.playlists = p.playlists.filter(x => x.id !== pl.id); plSave(true); sheetClose(); TAB = 'home'; route(); toast('Playlist deleted'); };
+  };
+}
+
+function addMovesView(have, onAdd, onClose) {   // tick moves from the library, then add them
+  const room = PL_MOVES - have, picked = [];
+  let sec = 'all';
+  const draw = () => {
+    $('#tabs').hidden = true;
+    const ms = MOVES.filter(m => sec === 'all' || m.sec === sec);
+    V(`<div class="pl-head"><button class="ib" id="amX" aria-label="Close">${ICON.close}</button><h1 class="h" style="margin:0;flex:1">ADD MOVES</h1></div>
+      <div class="chips" id="amF">${[['all', 'All'], ...SECTIONS.map(s => [s.id, s.name])].map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === sec}">${esc(l)}</button>`).join('')}</div>
+      <div class="list am-list">${ms.map(m => `<label class="item am-it"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
+        <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}</small></span>
+        <input type="checkbox" class="am-ck" data-id="${m.id}" ${picked.includes(m.id) ? 'checked' : ''}></label>`).join('')}</div>
+      <div class="am-bar"><p class="note" id="amNote"></p><button class="btn main big" id="amGo"></button></div>`);
+    const sync = () => { const n = picked.length, b = $('#amGo'); b.disabled = !n; b.textContent = n ? `Add ${n} move${n === 1 ? '' : 's'}` : 'Tick the moves you want';
+      $('#amNote').textContent = n >= room ? `That’s the most a playlist can hold (${PL_MOVES}).` : ''; };
+    $('#amF').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { sec = b.dataset.f; draw(); } };
+    $('#view').querySelector('.am-list').onchange = e => {
+      const c = e.target.closest('.am-ck'); if (!c) return;
+      if (c.checked) { if (picked.length >= room) { c.checked = false; return; } picked.push(c.dataset.id); }
+      else picked.splice(picked.indexOf(c.dataset.id), 1);
+      sync();
+    };
+    $('#amX').onclick = () => { $('#tabs').hidden = false; onClose(); };
+    $('#amGo').onclick = () => { $('#tabs').hidden = false; onAdd(picked.map(id => ({ id, v: 0, secs: 60 }))); };
     sync();
   };
   draw();

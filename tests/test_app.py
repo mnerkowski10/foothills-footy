@@ -316,3 +316,88 @@ def test_move_page_h1_layout(open_app, fb):
     page.wait_for_selector("[data-mv]")
     assert page.locator("#tabs").is_visible()
     assert not page.errors
+
+
+def test_player_makes_and_edits_their_own_playlist(open_app, fb):
+    page = open_app(fb, w=390, h=844, speed=60)
+    create_account(page)
+    page.wait_for_selector("#pnN")
+    add_player(page, "Sam")
+    page.wait_for_selector("#hNew")
+    assert "MY PLAYLISTS" in page.inner_text("#view")
+    # new playlist: name it, then tick moves from the library
+    page.click("#hNew")
+    assert page.input_value("#plN") == "Sam’s playlist"
+    page.fill("#plN", "Left foot")
+    page.click("#plNext")
+    page.wait_for_selector("#amGo")
+    assert page.locator("#tabs").is_hidden() and page.locator("#amGo").is_disabled()
+    page.click("#amF [data-f=warm]")
+    assert page.locator(".am-ck").count() == 5
+    page.check(".am-ck[data-id=toe-taps]")
+    page.check(".am-ck[data-id=warm-pull-back]")
+    page.click("#amF [data-f=skill]")
+    page.check(".am-ck[data-id=pull-push]")
+    assert page.inner_text("#amGo") == "Add 3 moves"
+    shot(page, "playlist-add")
+    page.click("#amGo")
+    # the playlist page
+    page.wait_for_selector("#plList")
+    assert "LEFT FOOT" in page.inner_text(".pl-nm") and page.inner_text("#plTime") == "3:00"
+    assert "TOE TAPS" in page.inner_text("#plHero")
+    assert page.locator(".pl-it").count() == 3
+    page.click("[data-up='0']")
+    page.click("[data-up='0']")
+    assert page.inner_text("#plTime") == "3:30" and "1:30" in page.inner_text(".pl-it >> nth=0")
+    page.click("[data-dn='1']")
+    assert page.inner_text("#plTime") == "3:15"
+    page.select_option("[data-lv='1']", "2")                                 # warm pull back, third level
+    # reorder with the keyboard, then by dragging
+    page.focus("[data-g='0']")
+    page.keyboard.press("ArrowDown")
+    names = lambda: page.locator(".pl-it .tx b").all_inner_texts()
+    assert names() == ["Sole Pull-Back", "Toe Taps", "Sole Pull & Push"], names()
+    g = page.locator("[data-g='2']").bounding_box()
+    page.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2)
+    page.mouse.down()
+    for dy in range(0, 200, 20):
+        page.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2 - dy)
+    page.mouse.up()
+    page.wait_for_timeout(100)
+    assert names() == ["Sole Pull & Push", "Sole Pull-Back", "Toe Taps"], names()   # the last move is now first
+    page.click("[data-rm='0']")
+    assert page.locator(".pl-it").count() == 2
+    shot(page, "playlist")
+    # rename, then check it saved to the account
+    page.click("#plRen")
+    page.fill("#plN", "Weak foot")
+    page.click("#plSv")
+    assert "WEAK FOOT" in page.inner_text(".pl-nm") and page.inner_text("#plTime") == "2:15"
+    assert "SOLE PULL-BACK" in page.inner_text("#plHero")
+    page.wait_for_timeout(1200)
+    uid = fb.emails["mom@example.com"][1]
+    (sam,) = fb.players(uid).values()
+    (pl,) = sam["playlists"]
+    assert pl["name"] == "Weak foot" and len(pl["items"]) == 2
+    lvl = {it["id"]: it for it in pl["items"]}
+    assert lvl["toe-taps"]["secs"] == 90 and lvl["warm-pull-back"]["v"] == 2 and lvl["warm-pull-back"]["secs"] == 45
+    # play it all
+    page.click("#plGo")
+    run_session(page)
+    page.wait_for_selector(".done")
+    page.click("#dHome")
+    page.wait_for_selector("#plList")                                          # Done goes back to the playlist
+    page.click("#plBack")
+    page.wait_for_selector("[data-my]")
+    assert "Weak foot" in page.inner_text("[data-my]") and "2 moves" in page.inner_text("[data-my]")
+    page.wait_for_timeout(300)
+    (sam,) = fb.players(uid).values()
+    assert sam["recent"][0]["kind"] == "mine" and sam["recent"][0]["name"] == "Weak foot"
+    # delete it
+    page.click("[data-my]")
+    page.click("#plRen")
+    page.click("#plDel")
+    page.click("#plDelGo")
+    page.wait_for_selector("#hNew")
+    assert page.locator("[data-my]").count() == 0
+    assert not page.errors
