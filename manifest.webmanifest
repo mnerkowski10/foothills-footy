@@ -1,7 +1,7 @@
 {
-  "name": "Foothills Skills",
-  "short_name": "FF Skills",
-  "description": "Foothills Futsal at-home skills: coach videos, a 4-week plan and progress for every player.",
+  "name": "Foothills Skills & Drills",
+  "short_name": "Skills & Drills",
+  "description": "Foothills Skills & Drills: coach videos, a 4-week plan and progress for every player.",
   "id": "./",
   "start_url": "./?source=homescreen",
   "scope": "./",
@@ -10,8 +10,7 @@
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.png", "sizes": "1225x1225", "type": "image/png", "purpose": "any"},
+    {"src": "https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
   ]
 }

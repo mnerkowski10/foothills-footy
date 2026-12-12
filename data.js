@@ -4,7 +4,7 @@
 const VIDEO_BASE = 'https://vid.cdn-website.com/1b63753e/videos/';
 const POSTER_BASE = 'https://irp.cdn-website.com/1b63753e/dms3rep/multi/opt/sah3-';
 const VOICE_BASE = 'https://irp.cdn-website.com/1b63753e/audio/ffsteps-';
-export const LOGO = 'https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffsl-icon-512.png';
+export const LOGO = 'https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.svg';   // the round club badge used on apparel
 
 // clip name -> video file on the CDN
 const VID = {

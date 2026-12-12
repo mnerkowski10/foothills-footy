@@ -16,21 +16,24 @@ def create_account(page, email="mom@example.com", pw="secret1"):
     page.click("#acGo")
 
 
+def skip_rest(page):
+    """Press "Start now" if the rest screen is showing. Done in the page so a redraw can't race it."""
+    page.evaluate("document.querySelector('#pStart') && document.querySelector('#pStart').click()")
+
+
 def run_session(page):
-    """Click through a whole session quickly: Start (skips rest), then wait for the fast clock."""
+    """Click through a whole session quickly: Start now (skips rest), then wait for the fast clock."""
     page.wait_for_selector("#play")
     while page.locator("#play").count():
-        b = page.locator("#pNext")
-        if b.count() and "Start" in b.inner_text():
-            b.click()
+        skip_rest(page)
         page.wait_for_timeout(60)
 
 
-def test_loading_screen_has_logo_only(open_app):
+def test_loading_screen_has_badge_only(open_app):
     page = open_app()
     # The splash is removed once the app is ready; check its parts from the page source.
     html = page.evaluate("document.documentElement.outerHTML")
-    assert "ffsl-icon-512.png" in html and "sp-ring" in html and "ballsvg" not in html and "sp-ball" not in html
+    assert "ffc-badge.svg" in html and "sp-ring" in html and "SKILLS <span>&amp; DRILLS" in html and "ballsvg" not in html and "sp-ball" not in html
 
 
 def test_gate_then_create_account_and_first_player(open_app, fb):
@@ -132,9 +135,7 @@ def test_quit_early_keeps_finished_moves_but_not_plan_credit(open_app, fb):
     page.wait_for_selector("#play")
     # finish the first two moves, then stop
     while page.evaluate("window.__ffs.P && window.__ffs.P.i") < 2:
-        b = page.locator("#pNext")
-        if b.count() and "Start" in b.inner_text():
-            b.click()
+        skip_rest(page)
         page.wait_for_timeout(50)
     page.click("#pX")
     page.click("#qStop")
@@ -202,3 +203,47 @@ def test_layout_fits_small_and_large(open_app, fb):
               .slice(0, 5).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | ') : ''""")
         assert not over, f"sideways scroll at {w}x{h}: {over}"
         shot(page, f"home-{w}")
+
+
+def test_footer_has_outline_icons_and_badge_in_the_middle(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    tabs = page.locator("#tabs button")
+    assert tabs.count() == 5
+    assert tabs.nth(2).get_attribute("data-tab") == "home" and "ffc-badge.svg" in tabs.nth(2).inner_html()
+    assert page.locator("#tabs svg.ti").count() == 4                      # line icons, no emoji
+    page.click("[data-tab=moves]")
+    assert page.locator("[data-mv]").count() == 22
+    page.click("#tabs .tab-home")
+    page.wait_for_selector("#hStart")
+    assert page.title() == "Foothills Skills & Drills"
+    shot(page, "footer")
+
+
+def test_player_has_back_sound_close_and_full_video(open_app, fb):
+    page = open_app(fb, speed=4, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("#hStart")
+    page.wait_for_selector("#play #pStart")
+    for b in ("#pBack", "#pSnd", "#pX"):
+        assert page.locator(b).is_visible()
+    assert page.locator(".ctrls, #pNext, #pPause").count() == 0           # no button bar at the bottom
+    assert page.evaluate("window.__ffs.S.set.voice") is True
+    page.click("#pSnd")
+    assert page.evaluate("window.__ffs.S.set.voice") is False
+    assert page.get_attribute("#pSnd", "aria-pressed") == "false"
+    skip_rest(page)
+    page.wait_for_selector("#pVid", timeout=10000)
+    box = page.locator("#pVid").bounding_box()
+    assert box["height"] > 0.5 * page.viewport_size["height"]           # the video gets most of the screen
+    # the footer tabs stay hidden under the player
+    assert page.evaluate("document.querySelector('#play').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
+    page.click("#pTap")
+    assert page.evaluate("window.__ffs.P.paused") is True
+    page.click("#pTap")
+    assert page.evaluate("window.__ffs.P.paused") is False
+    shot(page, "player")
+    page.click("#pBack")
+    page.wait_for_selector("#pStart")
+    page.click("#pX")
+    page.click("#qStop")

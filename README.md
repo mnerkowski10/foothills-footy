@@ -1,4 +1,4 @@
-# Foothills Skills
+# Foothills Skills & Drills
 
 The Foothills Futsal at-home skills app. Players sign in, pick who's practicing, and do short sessions
 with Coach's videos: the 4-week plan, coach playlists, or one move at a time. Progress (sessions,

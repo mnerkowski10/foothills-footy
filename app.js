@@ -1,4 +1,4 @@
-// Foothills Skills: at-home futsal skills app. Plain JavaScript, no build step.
+// Foothills Skills & Drills: at-home futsal skills app. Plain JavaScript, no build step.
 // Accounts and progress use Firebase over REST (Auth + Firestore), the same way Make 24 does.
 import { firebaseConfig } from './firebase/config.js';
 import { MOVES, MOVE, SECTIONS, PLAN, PLAN_TIMES, FAVS, BADGES, LOGO, videoUrl, posterUrl, voiceUrl } from './data.js';
@@ -280,8 +280,8 @@ function route() {
 function gate() {
   chrome(false);
   V(`<div class="gate">
-    <img src="${LOGO}" alt="Foothills Futsal" onerror="this.onerror=null;this.src='icon-512.png'">
-    <h1>FOOTHILLS <span class="lime">SKILLS</span></h1>
+    <img src="${LOGO}" alt="Foothills Futsal">
+    <h1>FOOTHILLS <span class="lime">SKILLS &amp; DRILLS</span></h1>
     <p class="sub">Short at-home sessions with Coach’s videos. A 4-week plan, coach playlists, and progress for every player in your family.</p>
     <button class="btn main big" id="gMake">Create an account</button>
     <button class="btn big" id="gIn">Sign in</button>
@@ -429,10 +429,10 @@ function settingsView() {
     <h2 class="sec-t">ACCOUNT</h2>
     <div class="card">${hasAccount()
       ? `<p style="margin-top:0">Signed in as <b>${esc(S.auth.email)}</b></p><p class="sub">Sign in with the same email on another phone or tablet to get everything back.</p><button class="btn" id="sOut">Sign out</button>`
-      : `<p style="margin-top:0"><b>You’re using Foothills Skills as a guest.</b></p><p class="sub">Create an account to keep every player’s progress if you change phones.</p>
+      : `<p style="margin-top:0"><b>You’re using Foothills Skills &amp; Drills as a guest.</b></p><p class="sub">Create an account to keep every player’s progress if you change phones.</p>
          <div class="row"><button class="btn main" id="sMake">Create account</button><button class="btn" id="sIn">Sign in</button></div>
          <button class="lnk" id="sOut" style="margin-top:10px">Start over</button>`}</div>
-    ${standalone ? '' : `<h2 class="sec-t">GET THE APP</h2><div class="card">${installEvt ? '<button class="btn main big" id="sInstall">Install Foothills Skills</button>'
+    ${standalone ? '' : `<h2 class="sec-t">GET THE APP</h2><div class="card">${installEvt ? '<button class="btn main big" id="sInstall">Install Skills &amp; Drills</button>'
       : '<p class="sub" style="margin:0"><b>iPhone or iPad:</b> tap the Share button, then “Add to Home Screen”.<br><b>Android:</b> open the browser menu, then “Install app” or “Add to Home screen”.</p>'}</div>`}
     <p class="sub" style="text-align:center;margin-top:24px">Videos and coaching by Foothills Futsal.</p>`);
   $('#view').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editPlayerSheet(S.players.find(p => p.id === b.dataset.ed)));
@@ -500,29 +500,49 @@ function prev() {
 }
 function togglePause() {
   if (!P) return;
-  if (P.paused) { P.paused = false; P.end = Date.now() + P.left; voice.resume(); const v = $('#pVid'); if (v) v.play().catch(() => {}); }
+  if (P.paused) { P.paused = false; P.end = Date.now() + P.left; if (S.set.voice) voice.resume(); const v = $('#pVid'); if (v) v.play().catch(() => {}); }
   else { P.paused = true; P.left = Math.max(0, P.end - Date.now()); voice.pause(); const v = $('#pVid'); if (v) v.pause(); }
-  const b = $('#pPause'); if (b) b.textContent = P.paused ? '▶ Resume' : '❚❚ Pause';
+  const el = $('#play'); if (el) el.classList.toggle('paused', P.paused);
 }
+function toggleSound() {
+  S.set.voice = !S.set.voice; saveAll();
+  if (!S.set.voice) voice.stop();
+  else if (P && P.phase === 'rest' && !P.paused) { const it = P.items[P.i]; voice.play(vOf(it.id, it.v).voice); }
+  const b = $('#pSnd'); if (b) { b.setAttribute('aria-pressed', S.set.voice); b.innerHTML = ICON[S.set.voice ? 'sound' : 'mute']; b.setAttribute('aria-label', S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'); }
+}
+const ICON = {
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg>',
+};
 function drawPlay() {
   const it = P.items[P.i], m = MOVE[it.id], v = vOf(it.id, it.v), el = $('#play');
-  const top = `<div class="play-top"><button class="x" id="pX" aria-label="Stop the session">✕</button>
-    <div class="prog"><i style="width:${(P.i + (P.phase === 'work' ? .5 : 0)) / P.items.length * 100}%"></i></div><span class="play-n">${P.i + 1}/${P.items.length}</span></div>`;
-  const ctrls = `<div class="ctrls"><button class="btn" id="pBack">‹ Back</button><button class="btn main" id="pPause">❚❚ Pause</button><button class="btn" id="pNext">${P.phase === 'rest' ? 'Start ›' : 'Next ›'}</button></div>`;
+  el.classList.remove('paused');
+  const top = `<div class="play-top">
+    <button class="ib" id="pBack" aria-label="Back">${ICON.back}</button>
+    <div class="prog"><i style="width:${(P.i + (P.phase === 'work' ? .5 : 0)) / P.items.length * 100}%"></i></div><span class="play-n">${P.i + 1}/${P.items.length}</span>
+    <button class="ib" id="pSnd" aria-pressed="${S.set.voice}" aria-label="${S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'}">${ICON[S.set.voice ? 'sound' : 'mute']}</button>
+    <button class="ib" id="pX" aria-label="Close the session">${ICON.close}</button></div>`;
   if (P.phase === 'count') {
-    el.innerHTML = top + `<div class="play-mid"><div class="play-name">${esc(m.name)}</div><div class="big321" id="pClock">3</div><p class="upnext">Get ready!</p></div>` + ctrls;
+    el.innerHTML = top + `<div class="play-mid" id="pTap"><div class="play-name">${esc(m.name)}</div><div class="big321" id="pClock">3</div><p class="upnext">Get ready!</p></div>`;
   } else if (P.phase === 'rest') {
     el.innerHTML = top + `<div class="play-mid">
       <p class="upnext">${P.i === 0 ? 'First up' : 'Up next'}</p><div class="play-name">${esc(m.name)}</div><div class="play-lvl">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span></div>
       <div class="clock rest" id="pClock">${fmt(restSecs())}</div>
       <div class="rest-steps"><ol class="steps">${(v.s || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
-    </div>` + ctrls;
+      <button class="btn main big" id="pStart">Start now</button>
+    </div>`;
   } else {
-    el.innerHTML = top + `<div class="play-mid">
-      <video class="vid" id="pVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video>
-      <div class="play-name">${esc(m.name)}</div><div class="clock" id="pClock">${fmt(it.secs)}</div></div>` + ctrls;
+    el.innerHTML = top + `<div class="play-work">
+      <div class="play-vid" id="pTap"><video class="vid" id="pVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video>
+        <span class="play-paused" aria-hidden="true">${ICON.play}</span></div>
+      <div class="play-info"><div class="play-name">${esc(m.name)}</div><div class="clock" id="pClock">${fmt(it.secs)}</div></div></div>`;
   }
-  $('#pX').onclick = quitAsk; $('#pBack').onclick = prev; $('#pNext').onclick = next; $('#pPause').onclick = togglePause;
+  $('#pX').onclick = quitAsk; $('#pBack').onclick = prev; $('#pSnd').onclick = toggleSound;
+  const st = $('#pStart'); if (st) st.onclick = next;
+  const tap = $('#pTap'); if (tap) tap.onclick = togglePause;
 }
 function quitAsk() {
   const was = P.paused; if (!was) togglePause();
