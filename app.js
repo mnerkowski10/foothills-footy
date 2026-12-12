@@ -321,8 +321,8 @@ function home() {
     <p class="sub hm-sub">${st > 1 ? `${st}-day streak. Keep it going!` : p.stats.sessions ? 'Ready to practice?' : 'Let’s get on the ball!'}</p>
     <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}">
       <span class="sow-im" style="background-image:url('${posterUrl(v.c, 320)}')"><i>${SVG('<path d="M12 17v5M9 10.8V4h6v6.8l3 3.2H6z"/>')}</i></span>
-      <span class="sow-tx"><span class="k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b><small>Picked by Coach · ${shortDay(s.mon)} to ${shortDay(s.sun)}</small>
-        <span class="sow-n"><span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${n} of ${SKILL_WEEK_GOAL} this week</span></span></button>
+      <span class="sow-tx"><span class="k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b><small>Picked by Coach · ${shortDay(s.mon)} to ${ymd(s.mon).getMonth() === ymd(s.sun).getMonth() ? ymd(s.sun).getDate() : shortDay(s.sun)}</small>
+        <span class="sow-n"><span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${n}/${SKILL_WEEK_GOAL} this week</span></span></button>
       <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
     <div class="stats"><div class="stat"><b>${st}</b><span>Day streak</span></div>
       <div class="stat"><b>${weekSessions(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div></div>

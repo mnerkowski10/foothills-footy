@@ -266,14 +266,14 @@ def test_home_pins_the_skill_of_the_week(open_app, fb):
     assert page.locator(".hero, #hStart").count() == 0                    # no fixed "Week 1 of 4" card
     assert page.locator(".hm-top .btn.big").count() == 0 and page.locator(".sow #hGo").is_visible()   # small play button on the card
     sow = page.inner_text("#hSow")
-    assert "SKILL OF THE WEEK" in sow.upper() and "Picked by Coach" in sow and "0 of 3 this week" in sow
+    assert "SKILL OF THE WEEK" in sow.upper() and "Picked by Coach" in sow and "0/3 this week" in sow
     name = page.evaluate("(() => { const s = document.querySelector('#hSow b').textContent; return s; })()")
     page.click("#hGo")
     run_session(page)
     page.wait_for_selector(".done")
     page.click("#dHome")
     page.wait_for_selector("#hSow")
-    assert "1 of 3 this week" in page.inner_text("#hSow")
+    assert "1/3 this week" in page.inner_text("#hSow")
     assert page.inner_text("#hSow b") == name
     page.click("#hPlan")
     assert "4-WEEK" in page.inner_text(".h")
