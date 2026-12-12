@@ -205,13 +205,14 @@ def test_layout_fits_small_and_large(open_app, fb):
         shot(page, f"home-{w}")
 
 
-def test_footer_has_outline_icons_and_badge_in_the_middle(open_app, fb):
+def test_footer_has_outline_icons_white_labels_and_logo_in_the_middle(open_app, fb):
     page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     tabs = page.locator("#tabs button")
     assert tabs.count() == 5
-    assert tabs.nth(2).get_attribute("data-tab") == "home" and "ffc-badge.svg" in tabs.nth(2).inner_html()
+    assert tabs.nth(2).get_attribute("data-tab") == "home" and "ffc-logo-341c823e.svg" in tabs.nth(2).inner_html()
     assert page.locator("#tabs svg.ti").count() == 4                      # line icons, no emoji
+    assert page.eval_on_selector("#tabs button[data-tab=plan]", "b => getComputedStyle(b).color") == "rgb(255, 255, 255)"   # white labels
     page.click("[data-tab=moves]")
     assert page.locator("[data-mv]").count() == 22
     page.click("#tabs .tab-home")
