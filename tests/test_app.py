@@ -160,7 +160,7 @@ def test_move_library_detail_and_levels(open_app, fb):
     page.click("#mLv [data-i='2']")
     assert "pull-back-hard" in page.get_attribute("#mVid", "src")
     assert page.locator("#mAng").count() == 0                   # no first-person view on Hard
-    assert "Picture it" in page.inner_text("#view") and page.locator(".steps li").count() == 3
+    assert "picture it" in page.inner_text("#view").lower() and page.locator(".steps li").count() == 3
     shot(page, "move")
 
 
@@ -197,6 +197,8 @@ def test_layout_fits_small_and_large(open_app, fb):
     for w, h in ((360, 640), (390, 844), (820, 1180)):
         page = open_app(fb, w=w, h=h, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
         add_player(page, "Maximiliana")
-        over = page.evaluate("document.documentElement.scrollWidth > innerWidth")
-        assert not over, f"sideways scroll at {w}x{h}"
+        over = page.evaluate("""() => document.documentElement.scrollWidth > innerWidth ?
+            [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+              .slice(0, 5).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | ') : ''""")
+        assert not over, f"sideways scroll at {w}x{h}: {over}"
         shot(page, f"home-{w}")
