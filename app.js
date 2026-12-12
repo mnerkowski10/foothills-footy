@@ -279,9 +279,10 @@ function route() {
   ({ home, plan: planView, moves: movesView, progress: progressView, settings: settingsView }[TAB] || home)();
 }
 
+const FIELD = `<svg class="field" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-24 200 400)"><rect x="40" y="40" width="320" height="720" rx="6"/><path d="M40 400H360"/><circle cx="200" cy="400" r="70"/><circle class="spot" cx="200" cy="400" r="4"/><path d="M110 40v50a90 90 0 0 0 180 0V40M110 760v-50a90 90 0 0 1 180 0v50"/><circle class="spot" cx="200" cy="160" r="3"/><circle class="spot" cx="200" cy="640" r="3"/></g></svg>`;   // a full court, tilted, behind the opening screens
 function gate() {
   chrome(false);
-  V(`<div class="gate">
+  V(`<div class="gate">${FIELD}
     <img src="${LOGO}" alt="Foothills Futsal">
     <h1>FOOTHILLS <span class="lime">SKILLS &amp; DRILLS</span></h1>
     <p class="sub">Short at-home sessions with Coach’s videos. A 4-week plan, coach playlists, and progress for every player in your family.</p>
@@ -383,11 +384,13 @@ function movesView() {
   V(`<h1 class="h">MOVE <span class="lime">LIBRARY</span></h1><p class="sub">Watch Coach, read the steps, then practice. Tap a move to start.</p>
     ${SECTIONS.map(s => `<h2 class="sec-t">${s.name.toUpperCase()}</h2><div class="list">${MOVES.filter(m => m.sec === s.id).map(m => {
       const n = m.v.reduce((a, _, i) => a + ((p.moves[m.id + ':' + i] || {}).n || 0), 0);
-      return `<button class="item" data-mv="${m.id}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
-        <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}${n ? ' · done ' + n + '×' : ''}</small></span><span class="go">›</span></button>`;
+      return `<div class="item mv-row"><button class="mv-open" data-mv="${m.id}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
+        <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}${n ? ' · done ' + n + '×' : ''}</small></span></button>
+        <button class="mv-plus" data-add="${m.id}" aria-label="Add ${esc(m.name)} to a playlist">${PLUS}</button></div>`;
     }).join('')}</div>`).join('')}`);
   $('#view').querySelectorAll('[data-mv]').forEach(b => { const m = MOVE[b.dataset.mv], sec = SECTIONS.find(x => x.id === m.sec);
     b.onclick = () => moveView(m.id, 0, () => route(), MOVES.filter(x => x.sec === m.sec).map(x => ({ id: x.id, v: 0 })), sec.name); });
+  $('#view').querySelectorAll('[data-add]').forEach(b => b.onclick = () => addToPlaylist(b.dataset.add, 0));
 }
 
 let mvObs = null;
@@ -429,6 +432,7 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
           <button class="spd" id="mSpd" aria-label="Playback speed" aria-pressed="${speed !== 1}">${speed === 1 ? '1×' : '0.5×'}</button>
           <button class="ib sm" id="mFs" aria-label="Full screen">${ICON.fs}</button></div></div>
       <div class="mv-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
+        <button class="ib" id="mAdd" aria-label="Add ${esc(m.name)} to a playlist">${PLUS}</button>
         <button class="ib" id="mHear" aria-pressed="false" aria-label="Hear Coach read the steps">${ICON.sound}</button></div>
       <p class="mv-done">${lvlTag(v.l)}${st ? `${esc(p.name)} has done this ${st.n}× (${mins(st.sec) || '<1'} min)` : `${esc(p.name)} hasn’t practiced this one yet`}</p>
       <button class="btn main big" id="mGo">${ICON.play}Practice · 1 min</button>
@@ -442,6 +446,7 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
         <button class="rb main" id="mMPlay" aria-label="Pause">${ICON.pause}</button>
         <button class="rb" id="mMNext" aria-label="Next move" ${qi < 0 || qi >= queue.length - 1 ? 'disabled' : ''}>${ICON.next}</button></div>
     </div>`);
+    $('#mAdd').onclick = () => addToPlaylist(id, vi);
     const vid = $('#mVid'), go = i => { voice.stop(); id = queue[i].id; vi = queue[i].v; draw(); };
     vid.playbackRate = speed;
     const sync = () => {
@@ -498,6 +503,33 @@ function plSave(now) {   // a few quick taps on the time buttons become one save
 }
 const GRIP = SVG('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 'grip');
 const PEN = SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>');
+
+const PLUS = SVG('<path d="M12 5v14M5 12h14"/>');
+function addToPlaylist(id, v) {   // the + on a move: pick one of the player's playlists, or start a new one
+  const p = cur(), m = MOVE[id], lv = vOf(id, v).l;
+  const draw = () => {
+    sheet(`<h2>Add ${esc(m.name)}</h2><p class="sub">${m.v.length > 1 ? esc(lv) + ' level · ' : ''}1 min. You can change both on the playlist.</p>
+      <div class="list" style="margin-top:12px">${p.playlists.map(pl => { const has = pl.items.some(it => it.id === id), full = pl.items.length >= PL_MOVES;
+        return `<button class="item" data-to="${pl.id}" ${full ? 'disabled' : ''}><span class="tx"><b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}${has ? ' · already has it' : ''}${full ? ' · full' : ''}</small></span><span class="go">${PLUS}</span></button>`; }).join('')}
+        ${p.playlists.length < PL_MAX ? `<button class="item" id="atNew"><span class="tx"><b class="lime">New playlist</b><small>Start one with ${esc(m.name)}</small></span><span class="go">${PLUS}</span></button>` : ''}</div>
+      <button class="btn big" data-close style="margin-top:12px">Cancel</button>`);
+    $('#sheetBody').onclick = e => {
+      const b = e.target.closest('[data-to]'); if (b) { const pl = plOf(b.dataset.to); pl.items.push({ id, v, secs: 60 }); plSave(true); sheetClose(); toast('Added to ' + pl.name); return; }
+      if (e.target.closest('#atNew')) newName();
+    };
+  };
+  const newName = () => {
+    sheet(`<h2>New playlist</h2><label class="f" for="plN">Playlist name</label><input class="in" id="plN" maxlength="30" autocomplete="off" value="${esc(p.name)}’s playlist">
+      <p class="note" id="plNote"></p><button class="btn main big" id="plNext">Save with ${esc(m.name)}</button><button class="btn big" id="plBk" style="margin-top:10px">Back</button>`);
+    const go = () => {
+      const name = $('#plN').value.trim().slice(0, 30);
+      if (!name) { $('#plNote').textContent = 'Give the playlist a name first.'; $('#plNote').className = 'note no'; return; }
+      p.playlists.push({ id: rid(8), name, items: [{ id, v, secs: 60 }], at: Date.now() }); plSave(true); sheetClose(); toast('Added to ' + name);
+    };
+    $('#plNext').onclick = go; $('#plN').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#plBk').onclick = draw;
+  };
+  draw();
+}
 
 function newPlaylist() {
   const p = cur();
