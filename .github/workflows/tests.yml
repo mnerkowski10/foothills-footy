@@ -1,0 +1,28 @@
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the JavaScript and the move data
+        run: |
+          node --check app.js && node --check data.js
+          node --input-type=module -e "import {MOVES,PLAN,FAVS,MOVE,videoUrl} from './data.js'; for (const m of MOVES) for (const v of m.v) if (!videoUrl(v.c) || !v.d || !v.s) throw new Error(m.id + ' ' + v.l); for (const l of [...PLAN, ...FAVS]) for (const it of l.items) if (!MOVE[it.id] || !MOVE[it.id].v[it.v]) throw new Error(it.id)"
+      - run: pip install pytest playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest tests -q
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: tests/screenshots/
+          if-no-files-found: ignore

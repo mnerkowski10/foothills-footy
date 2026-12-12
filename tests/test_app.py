@@ -1,0 +1,316 @@
+"""End-to-end checks: sign-in, players, sessions, progress saved to (fake) Firebase, and the move library."""
+import re
+
+from conftest import shot
+
+
+def add_player(page, name="Sam"):
+    page.fill("#pnN", name)
+    page.click("#pnGo")
+
+
+def create_account(page, email="mom@example.com", pw="secret1"):
+    page.click("#gMake")
+    page.fill("#acE", email)
+    page.fill("#acP", pw)
+    page.click("#acGo")
+
+
+def start_week(page, n=1):
+    """Start a 4-week plan session from the Plan tab (the home page leads with the skill of the week)."""
+    page.click("[data-tab=plan]")
+    page.click(f"[data-go='{n}']")
+
+
+def skip_rest(page):
+    """Press "Start now" if the rest screen is showing. Done in the page so a redraw can't race it."""
+    page.evaluate("document.querySelector('#pStart') && document.querySelector('#pStart').click()")
+
+
+def run_session(page):
+    """Click through a whole session quickly: Start now (skips rest), then wait for the fast clock."""
+    page.wait_for_selector("#play")
+    while page.locator("#play").count():
+        skip_rest(page)
+        page.wait_for_timeout(60)
+
+
+def test_loading_screen_has_badge_only(open_app):
+    page = open_app()
+    # The splash is removed once the app is ready; check its parts from the page source.
+    html = page.evaluate("document.documentElement.outerHTML")
+    assert "ffc-badge.svg" in html and "sp-ring" in html and "SKILLS <span>&amp; DRILLS" in html and "ballsvg" not in html and "sp-ball" not in html
+
+
+def test_gate_then_create_account_and_first_player(open_app, fb):
+    page = open_app(fb)
+    assert page.locator("#gMake").is_visible() and page.locator("#gGuest").is_visible()
+    shot(page, "gate")
+    create_account(page)
+    page.wait_for_selector("#pnN")
+    add_player(page, "Sam")
+    page.wait_for_selector("#hSow")
+    assert "SAM" in page.inner_text(".h")
+    uid = fb.emails["mom@example.com"][1]
+    page.wait_for_timeout(300)
+    players = fb.players(uid)
+    assert [p["name"] for p in players.values()] == ["Sam"]
+    shot(page, "home")
+    assert not page.errors
+
+
+def test_guest_then_save_account_keeps_progress(open_app, fb):
+    page = open_app(fb, speed=60)
+    page.click("#gGuest")
+    page.wait_for_selector("#pnN")
+    add_player(page, "Ava")
+    start_week(page)
+    run_session(page)
+    page.wait_for_selector(".done")
+    assert "NICE WORK, AVA" in page.inner_text(".done h1")
+    assert "1 of 3" in page.inner_text(".done")
+    page.click("#dHome")
+    guest_uid = page.evaluate("window.__ffs.S.auth.uid")
+    # save the guest as a real account: same uid, progress stays
+    page.click("[data-tab=settings]")
+    page.click("#sMake")
+    page.fill("#acE", "dad@example.com")
+    page.fill("#acP", "secret1")
+    page.click("#acGo")
+    page.wait_for_selector("text=Signed in as")
+    assert fb.emails["dad@example.com"][1] == guest_uid
+    page.wait_for_timeout(300)
+    (ava,) = fb.players(guest_uid).values()
+    assert ava["stats"]["sessions"] == 1 and ava["weeks"]["w1"] == 1 and len(ava["moves"]) == 10
+
+
+def test_second_phone_signs_in_and_sees_players(open_app, fb):
+    a = open_app(fb, speed=60)
+    create_account(a)
+    a.wait_for_selector("#pnN")
+    add_player(a, "Sam")
+    a.click("[data-tab=plan]")
+    a.click("[data-go='2']")
+    run_session(a)
+    a.wait_for_selector(".done")
+    a.wait_for_timeout(300)
+
+    b = open_app(fb)
+    b.click("#gIn")
+    b.fill("#acE", "mom@example.com")
+    b.fill("#acP", "wrong-pw")
+    b.click("#acGo")
+    b.wait_for_selector("text=That email and password don’t match.")
+    b.fill("#acP", "secret1")
+    b.click("#acGo")
+    b.wait_for_selector("#hSow")
+    assert "SAM" in b.inner_text(".h")
+    b.click("[data-tab=progress]")
+    txt = b.inner_text("#view")
+    assert re.search(r"1\s+Sessions", txt, re.I)
+    assert "Week 2: Sole control" in txt
+
+
+def test_players_switch_and_each_has_own_progress(open_app, fb):
+    page = open_app(fb, speed=60)
+    create_account(page)
+    page.wait_for_selector("#pnN")
+    add_player(page, "Sam")
+    page.click("[data-fav=first-touches]")
+    page.click("#lGo")
+    run_session(page)
+    page.click("#dHome")
+    page.click("#whoBtn")
+    page.click("#whoAdd")
+    add_player(page, "Leo")
+    page.wait_for_selector("#hSow")
+    assert "LEO" in page.inner_text(".h")
+    assert page.inner_text(".stat b >> nth=0") == "0"
+    page.click("#whoBtn")
+    page.click("text=Sam")
+    assert "SAM" in page.inner_text(".h")
+    assert page.inner_text(".stat b >> nth=0") == "1"     # day streak
+
+
+def test_quit_early_keeps_finished_moves_but_not_plan_credit(open_app, fb):
+    page = open_app(fb, speed=60)
+    page.click("#gGuest")
+    page.wait_for_selector("#pnN")
+    add_player(page)
+    start_week(page)
+    page.wait_for_selector("#play")
+    # finish the first two moves, then stop
+    while page.evaluate("window.__ffs.P && window.__ffs.P.i") < 2:
+        skip_rest(page)
+        page.wait_for_timeout(50)
+    page.click("#pX")
+    page.click("#qStop")
+    page.wait_for_selector(".done")
+    assert "GOOD EFFORT" in page.inner_text(".done h1")
+    s = page.evaluate("window.__ffs.S.players[0]")
+    assert s["stats"]["sessions"] == 1 and not s["weeks"].get("w1") and len(s["moves"]) == 2
+
+
+def test_move_library_detail_and_levels(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("[data-tab=moves]")
+    assert page.locator("[data-mv]").count() == 22
+    page.click("[data-mv=pull-back]")
+    assert "PULL-BACK" in page.inner_text(".h")
+    assert page.locator("#mLv button").count() == 3
+    assert page.locator("#mAng button").count() == 2           # Coach + My view on Easy
+    src = page.get_attribute("#mVid", "src")
+    assert src.startswith("https://vid.cdn-website.com/") and "pull-back-easy" in src
+    page.click("#mAng [data-a=me]")
+    assert "1st-person-pull-back" in page.get_attribute("#mVid", "src")
+    page.click("#mLv [data-i='2']")
+    assert "pull-back-hard" in page.get_attribute("#mVid", "src")
+    assert page.locator("#mAng").count() == 0                   # no first-person view on Hard
+    assert page.locator(".steps li").count() == 3 and page.locator("#mTips").is_hidden()
+    page.click(".mv-tabs [data-t=tips]")
+    assert "picture it" in page.inner_text("#mTips").lower() and page.locator("#mSteps").is_hidden()
+    shot(page, "move")
+
+
+def test_works_offline_without_firebase(open_app):
+    page = open_app(None, speed=60)        # Firebase can't be reached
+    page.click("#gGuest")
+    page.wait_for_selector("#pnN")
+    add_player(page)
+    start_week(page)
+    run_session(page)
+    page.wait_for_selector(".done")
+    assert "Saved on this device" in page.inner_text(".done")
+    assert not page.errors
+
+
+def test_sign_out_and_back(open_app, fb):
+    page = open_app(fb)
+    create_account(page)
+    page.wait_for_selector("#pnN")
+    add_player(page, "Sam")
+    page.click("[data-tab=settings]")
+    page.click("#sOut")
+    page.click("#outGo")
+    page.wait_for_selector("#gMake")
+    page.click("#gIn")
+    page.fill("#acE", "mom@example.com")
+    page.fill("#acP", "secret1")
+    page.click("#acGo")
+    page.wait_for_selector("#hSow")
+    assert "SAM" in page.inner_text(".h")
+
+
+def test_layout_fits_small_and_large(open_app, fb):
+    for w, h in ((360, 640), (390, 844), (820, 1180)):
+        page = open_app(fb, w=w, h=h, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+        add_player(page, "Maximiliana")
+        over = page.evaluate("""() => document.documentElement.scrollWidth > innerWidth ?
+            [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+              .slice(0, 5).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | ') : ''""")
+        assert not over, f"sideways scroll at {w}x{h}: {over}"
+        shot(page, f"home-{w}")
+
+
+def test_footer_has_outline_icons_white_labels_and_logo_in_the_middle(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    tabs = page.locator("#tabs button")
+    assert tabs.count() == 5
+    assert tabs.nth(2).get_attribute("data-tab") == "home" and "ffc-logo-341c823e.svg" in tabs.nth(2).inner_html()
+    assert page.locator("#tabs svg.ti").count() == 4                      # line icons, no emoji
+    assert page.eval_on_selector("#tabs button[data-tab=plan]", "b => getComputedStyle(b).color") == "rgb(255, 255, 255)"   # white labels
+    page.click("[data-tab=moves]")
+    assert page.locator("[data-mv]").count() == 22
+    page.click("#tabs .tab-home")
+    page.wait_for_selector("#hSow")
+    assert page.title() == "Foothills Skills & Drills"
+    shot(page, "footer")
+
+
+def test_player_has_back_sound_close_and_full_video(open_app, fb):
+    page = open_app(fb, speed=4, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    start_week(page)
+    page.wait_for_selector("#play #pStart")
+    for b in ("#pBack", "#pSnd", "#pX"):
+        assert page.locator(b).is_visible()
+    assert page.locator(".ctrls, #pNext, #pPause").count() == 0           # no button bar at the bottom
+    assert page.evaluate("window.__ffs.S.set.voice") is True
+    page.click("#pSnd")
+    assert page.evaluate("window.__ffs.S.set.voice") is False
+    assert page.get_attribute("#pSnd", "aria-pressed") == "false"
+    skip_rest(page)
+    page.wait_for_selector("#pVid", timeout=10000)
+    box = page.locator("#pVid").bounding_box()
+    assert box["height"] > 0.5 * page.viewport_size["height"]           # the video gets most of the screen
+    # the footer tabs stay hidden under the player
+    assert page.evaluate("document.querySelector('#play').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
+    page.click("#pTap")
+    assert page.evaluate("window.__ffs.P.paused") is True
+    page.click("#pTap")
+    assert page.evaluate("window.__ffs.P.paused") is False
+    shot(page, "player")
+    page.click("#pBack")
+    page.wait_for_selector("#pStart")
+    page.click("#pX")
+    page.click("#qStop")
+
+
+def test_home_pins_the_skill_of_the_week(open_app, fb):
+    page = open_app(fb, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.wait_for_selector("#hSow")
+    assert page.locator(".hm-top svg.court").count() == 1                 # court lines behind the greeting
+    assert page.locator(".hero, #hStart").count() == 0                    # no fixed "Week 1 of 4" card
+    assert page.locator(".hm-top .btn.big").count() == 0 and page.locator(".sow #hGo").is_visible()   # small play button on the card
+    sow = page.inner_text("#hSow")
+    assert "SKILL OF THE WEEK" in sow.upper() and "Picked by Coach" in sow and "0/3 this week" in sow
+    name = page.evaluate("(() => { const s = document.querySelector('#hSow b').textContent; return s; })()")
+    page.click("#hGo")
+    run_session(page)
+    page.wait_for_selector(".done")
+    page.click("#dHome")
+    page.wait_for_selector("#hSow")
+    assert "1/3 this week" in page.inner_text("#hSow")
+    assert page.inner_text("#hSow b") == name
+    page.click("#hPlan")
+    assert "4-WEEK" in page.inner_text(".h")
+    shot(page, "home-sotw")
+
+
+def test_move_page_h1_layout(open_app, fb):
+    page = open_app(fb, w=390, h=844, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("[data-tab=moves]")
+    page.click("[data-mv=v-pull]")
+    page.wait_for_selector("#mVid")
+    assert page.locator("#tabs").is_hidden()                              # no footer on the move page
+    for b in ("#mBack", "#mPrev", "#mPlay", "#mNext", "#mTime", "#mSpd", "#mFs", "#mHear", "#mGo"):
+        assert page.locator(b).is_visible(), b
+    vid = page.locator("#mVid").bounding_box()
+    assert vid["width"] >= 389 and vid["height"] > 0.5 * 844               # full width and tall
+    assert page.locator("#mVid").get_attribute("controls") is None        # our own controls under the video
+    assert page.locator("#mProg i").count() == 12                         # one segment per move in Skills
+    assert "Skills · 11 of 12" in page.inner_text(".mv-ctx")
+    # the controls and the move name fit on the first screen
+    assert page.locator("#mHear").bounding_box()["y"] + 40 < 844
+    page.click("#mSpd")
+    assert page.inner_text("#mSpd") == "0.5×" and page.evaluate("document.querySelector('#mVid').playbackRate") == 0.5
+    page.click("#mSpd")
+    assert page.inner_text("#mSpd") == "1×"
+    assert page.locator(".item.now").count() == 1 and "V-Pull Back" in page.inner_text(".item.now")
+    page.click("#mNext")
+    assert "CROQUETA" in page.inner_text(".mv-name .h")
+    page.click("#mPrev")
+    assert "V-PULL BACK" in page.inner_text(".mv-name .h")
+    assert page.locator("#mMini").is_hidden()
+    page.evaluate("document.querySelector('.mv-tabs').scrollIntoView()")
+    page.wait_for_timeout(300)
+    assert page.locator("#mMini").is_visible()                            # mini player once the video scrolls away
+    shot(page, "move-h1")
+    page.click("#mBack")
+    page.wait_for_selector("[data-mv]")
+    assert page.locator("#tabs").is_visible()
+    assert not page.errors

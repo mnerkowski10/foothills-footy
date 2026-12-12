@@ -1,0 +1,16 @@
+{
+  "name": "Foothills Skills & Drills",
+  "short_name": "Skills & Drills",
+  "description": "Foothills Skills & Drills: coach videos, a 4-week plan and progress for every player.",
+  "id": "./",
+  "start_url": "./?source=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {"src": "https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.png", "sizes": "1225x1225", "type": "image/png", "purpose": "any"},
+    {"src": "https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
