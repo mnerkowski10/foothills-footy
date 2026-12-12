@@ -267,7 +267,7 @@ input.in:focus { outline: 2px solid var(--lime); border-color: transparent; }
 .pl-nm svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pl-time { flex: none; font-weight: 700; font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: #1a1a1a; }
 .pl-hero { position: relative; display: flex; align-items: flex-end; gap: 12px; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 16px; padding: 14px;
-  background: #222 center/cover no-repeat; text-align: left; overflow: hidden; }
+  background: #222 center 70%/cover no-repeat; text-align: left; overflow: hidden; }
 .pl-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0) 35%, rgba(0,0,0,.85)); }
 .pl-hero > * { position: relative; }
 .pl-hero b { font-family: var(--head); font-weight: 400; font-size: 26px; line-height: 1; flex: 1; }
