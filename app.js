@@ -366,25 +366,44 @@ function trainNow(p) {   // the big button: the next 4-week plan session, or a c
   return { week: 0, sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } };
 }
 
+function leftOff(p) {   // the last playlist or plan session they ran, ready to pick back up
+  const r = p.recent.find(x => x.kind === 'plan' || x.kind === 'fav' || x.kind === 'mine');
+  const cover = it => posterUrl(vOf(it.id, it.v).c, 320), k = r ? 'Where you left off' : 'Start here';
+  if (r && r.kind === 'fav') { const f = FAVS.find(x => x.id === r.ref);
+    if (f) return { k, name: f.name, sub: 'Coach playlist · ' + f.items.length + ' moves · ' + sessMins(f.items) + ' min', cover: cover(f.items[0]), aria: f.name, sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } }; }
+  if (r && r.kind === 'mine') { const pl = p.playlists.find(x => x.id === r.ref);
+    if (pl && pl.items.length) return { k, name: pl.name, sub: 'My playlist · ' + pl.items.length + ' move' + (pl.items.length === 1 ? '' : 's') + ' · ' + fmt(plSecs(pl)), cover: cover(pl.items[0]), aria: pl.name,
+      sess: { kind: 'mine', ref: pl.id, name: pl.name, items: pl.items.map(it => ({ ...it })) } }; }
+  const tr = trainNow(p), w = tr.week ? PLAN[tr.week - 1] : null, it = tr.sess.items;
+  return { k, name: tr.sess.name, sub: (w ? 'Session ' + (Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES - 1) + 1) + ' of ' + PLAN_TIMES + ' · ' : '') + it.length + ' moves · ' + sessMins(it) + ' min',
+    cover: cover(it[0]), aria: w ? 'week ' + w.n + ' of the plan, ' + w.title : tr.sess.name, sess: tr.sess };
+}
+
 function home() {
-  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), tr = trainNow(p);
-  V(`<section class="hm">${COURT}
-    <p class="hm-hi">Hi, ${esc(p.name)}</p>
-    <h1 class="h hm-h">READY TO <span class="lime">TRAIN?</span></h1>
-    <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}. Open the move">
-      <span class="sow-im" style="background-image:url('${posterUrl(v.c, 640)}')"><span class="sow-k">Skill of the week</span></span>
-      <span class="sow-tx"><b>${esc(m.name.toUpperCase())}</b><small>${n} of ${SKILL_WEEK_GOAL} times this week</small></span></button>
-      <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
-    <div class="wk"><div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}"><i></i>${'MTWTFSS'[i]}</span>`).join('')}</div>
-      <p><b>${wk}</b> session${wk === 1 ? '' : 's'} this week</p></div>
-    <div class="hm-go"><button class="btn main big" id="hTrain" aria-label="Train now${tr.week ? ': week ' + tr.week + ' of the plan' : ''}">${ICON.play}<span>Train now</span></button>
-      <button class="btn big" id="hPick">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}<span>Playlists</span></button></div>
+  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), sk = streakNow(p), lo = leftOff(p);
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  V(`<section class="hb">
+    <div class="hb-band">${COURT}<p class="hb-d">${today}</p><h1 class="h hb-hi">HI, ${esc(p.name.toUpperCase())}.</h1><p class="hb-s">Ready to train?</p></div>
+    <div class="tk sow"><button class="tk-top" id="hSow" aria-label="Skill of the week: ${esc(m.name)}. Open the move">
+      <span class="tk-im" style="background-image:url('${posterUrl(v.c, 640)}')"></span>
+      <span class="tk-tx"><span class="tk-k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b>
+        <small>Coach’s challenge: ${n} of ${SKILL_WEEK_GOAL} times this week</small>
+        <span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></span></button>
+      <div class="tk-cut" aria-hidden="true"></div>
+      <button class="btn main big tk-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}<span>Practice it</span></button></div>
+    ${sk >= 2 ? `<div class="wk sk card"><span class="sk-i">${SVG(BICON.flame)}</span><span class="sk-tx"><b>${sk}-day streak</b><small>${wk} session${wk === 1 ? '' : 's'} this week</small></span>
+      <span class="sk-d" aria-hidden="true">${weekDays(p).map(d => `<i class="${d.on ? 'on' : ''}"></i>`).join('')}</span></div>`
+    : `<div class="wk"><div class="wk-h"><span>This week</span><span><b>${wk}</b> session${wk === 1 ? '' : 's'}</span></div>
+      <div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}">${'MTWTFSS'[i]}<i>${d.on ? SVG(BICON.check) : ''}</i></span>`).join('')}</div></div>`}
+    <button class="lo" id="hTrain" aria-label="${esc(lo.k)}: ${esc(lo.aria)}. Start">
+      <span class="lo-im" style="background-image:url('${lo.cover}')"></span>
+      <span class="lo-tx"><small>${esc(lo.k)}</small><b>${esc(lo.name)}</b><span>${esc(lo.sub)}</span></span>
+      <span class="lo-go">${ICON.play}</span></button>
   </section>`);
   const sowQ = SKILL_WEEKS.map(([id, v]) => ({ id, v }));
   $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
   $('#hGo').onclick = () => startSession({ kind: 'move', ref: s.id + ':' + s.v, name: m.name, items: [{ id: s.id, v: s.v, secs: 60 }] });
-  $('#hTrain').onclick = () => startSession(tr.sess);
-  $('#hPick').onclick = () => { TAB = 'train'; route(); };
+  $('#hTrain').onclick = () => startSession(lo.sess);
 }
 
 function listView(f) {   // a coach playlist or a plan week, before you start
@@ -401,20 +420,21 @@ function listView(f) {   // a coach playlist or a plan week, before you start
   $('#view').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveView(b.dataset.mv, +b.dataset.v, () => listView(f), f.items, isWeek ? 'Week ' + f.n : f.name));
 }
 
-function trainView() {   // everything you can press play on: the 4-week plan, your playlists, Coach's playlists
+function trainView() {   // everything you can press play on, in swipe rows: the weekly plan, your playlists, Coach's playlists
   const p = cur(), next = planWeek(p), cover = it => posterUrl(vOf(it.id, it.v).c, 320);
+  const head = t => `<h2 class="sh-t">${t}</h2>`;
   V(`<h1 class="h">LET’S <span class="lime">TRAIN</span></h1>
-    <h2 class="sec-t">4-WEEK PLAN</h2><p class="sub">10 minutes, 3 times a week. Do each week ${PLAN_TIMES} times, then move up.</p>
-    <div class="pl-row" id="tWeeks">${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES), up = next && next.n === w.n;
-      return `<button class="pl-card wk-card${up ? ' up' : ''}" data-wk="${w.n}"><span class="pl-cv" style="background-image:url('${cover(w.items[0])}')"><span class="wk-k">Week ${w.n}${up ? ' · Up next' : d >= PLAN_TIMES ? ' · Done' : ''}</span></span>
+    ${head('WEEKLY PLAN')}
+    <div class="pl-row sh" id="tWeeks">${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES), up = next && next.n === w.n;
+      return `<button class="sh-c wk-card${up ? ' up' : ''}" data-wk="${w.n}"><span class="sh-cv" style="background-image:url('${cover(w.items[0])}')"><span class="sh-tag${up ? ' lime' : ''}">Week ${w.n}${up ? ' · Up next' : d >= PLAN_TIMES ? ' · Done' : ''}</span></span>
         <b>${esc(w.title)}</b><span class="pips">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</span></button>`; }).join('')}</div>
-    <h2 class="sec-t">MY PLAYLISTS</h2>
-    <div class="pl-row">${p.playlists.map(pl => `<button class="pl-card" data-my="${pl.id}"><span class="pl-cv"${pl.items[0] ? ` style="background-image:url('${cover(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
-      <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}
-      ${p.playlists.length < PL_MAX ? `<button class="pl-card pl-new" id="hNew"><span class="pl-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}</div>
-    <h2 class="sec-t">COACH PLAYLISTS</h2>
-    <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${cover(f.items[0])}">
-      <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>`);
+    ${head('MY PLAYLISTS')}
+    <div class="pl-row sh">${p.playlists.length < PL_MAX ? `<button class="sh-c sh-new" id="hNew"><span class="sh-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}
+      ${p.playlists.map(pl => `<button class="sh-c" data-my="${pl.id}"><span class="sh-cv"${pl.items[0] ? ` style="background-image:url('${cover(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
+      <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}</div>
+    ${head('COACH PLAYLISTS')}
+    <div class="pl-row sh">${FAVS.map(f => `<button class="sh-c" data-fav="${f.id}"><span class="sh-cv" style="background-image:url('${cover(f.items[0])}')"><span class="sh-tag lv ${esc(f.level)}">${esc(f.level)}</span></span>
+      <b>${esc(f.name)}</b><small>${f.items.length} moves · ${sessMins(f.items)} min</small></button>`).join('')}</div>`);
   const up = $('#tWeeks .up'), row = $('#tWeeks'); if (up) row.scrollLeft = Math.max(0, up.getBoundingClientRect().left - row.getBoundingClientRect().left - 16);
   $('#view').querySelectorAll('[data-wk]').forEach(b => b.onclick = () => listView(PLAN[b.dataset.wk - 1]));
   $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
