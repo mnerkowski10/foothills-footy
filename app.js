@@ -279,7 +279,7 @@ function route() {
   ({ home, plan: planView, moves: movesView, progress: progressView, settings: settingsView }[TAB] || home)();
 }
 
-const FIELD = `<svg class="field" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="rotate(-24 200 400)"><rect x="40" y="40" width="320" height="720" rx="6"/><path d="M40 400H360"/><circle cx="200" cy="400" r="70"/><circle class="spot" cx="200" cy="400" r="4"/><path d="M110 40v50a90 90 0 0 0 180 0V40M110 760v-50a90 90 0 0 1 180 0v50"/><circle class="spot" cx="200" cy="160" r="3"/><circle class="spot" cx="200" cy="640" r="3"/></g></svg>`;   // a full court, tilted, behind the opening screens
+const FIELD = `<svg class="field" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g transform="rotate(-24 290 64)"><rect x="107" y="-300" width="366" height="660" rx="6"/><path d="M107 64H473"/><circle cx="290" cy="64" r="62"/><circle class="spot" cx="290" cy="64" r="4"/><path d="M190 360v-40a100 100 0 0 1 200 0v40"/></g></svg>`;   // a full court, tilted, behind the opening screens
 function gate() {
   chrome(false);
   V(`<div class="gate">${FIELD}
