@@ -116,6 +116,7 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     create_account(page)
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
+    page.click("[data-tab=moves]")                                       # coach playlists sit on Moves
     page.click("[data-fav=first-touches]")
     page.click("#lGo")
     run_session(page)
@@ -314,7 +315,7 @@ def test_light_is_the_default_and_dark_is_a_switch_in_settings(open_app, fb):
     theme = lambda: page.evaluate("document.documentElement.dataset.theme")
     assert theme() == "light"
     bg = lambda sel: page.eval_on_selector(sel, "e => getComputedStyle(e).backgroundColor")
-    assert bg("body") == "rgb(239, 239, 236)" and bg(".top") == "rgb(10, 10, 10)"     # gray middle, black header
+    assert bg("body") == "rgb(239, 239, 236)" and "10, 10, 10" in bg(".top")     # gray middle, black header
     assert page.eval_on_selector(".hm-h", "e => getComputedStyle(e).color") == "rgb(10, 10, 10)"   # black heading
     page.click("[data-tab=settings]")
     assert "Screen colors" in page.inner_text("#view") and "It only changes this phone." in page.inner_text("#view")

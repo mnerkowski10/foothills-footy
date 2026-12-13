@@ -711,7 +711,7 @@ function settingsView() {
     <div class="card"><b>Screen colors</b><small class="hint">Change it any time. It only changes this phone.</small>
       <div class="seg" id="sTheme">${[['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div></div>
     <h2 class="sec-t">PLAYERS</h2>
-    <div class="list">${S.players.map(p => `<button class="item" data-ed="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} sessions · ${mins(p.stats.secs)} min</small></span><span class="go">${PEN}</span></button>`).join('')}
+    <div class="list">${S.players.map(p => `<button class="item" data-ed="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} session${p.stats.sessions === 1 ? '' : 's'} · ${mins(p.stats.secs)} min</small></span><span class="go">${PEN}</span></button>`).join('')}
       <button class="item" id="sAdd"><span class="dot" style="--c:#0a0a0a;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>
     <h2 class="sec-t">SESSIONS</h2>
     <div class="card">
