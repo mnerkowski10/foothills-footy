@@ -375,3 +375,26 @@ html[data-theme="light"] .done h1 { color: var(--txt); }
 .p-clock .clock { font-size: 64px; text-align: right; }
 .clock.c321 { animation: pop .9s ease-out; }
 #pVoice { margin-left: 4px; }
+
+/* ---------- full screen: the whole player, like the club site's player ---------- */
+.fs-on { position: fixed; inset: 0; z-index: 40; background: #0a0a0a; color: var(--txt); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#view.fs-on { padding: calc(10px + env(safe-area-inset-top, 0px)) 16px calc(28px + var(--safe-b)); }
+#view.fs-on .mv { max-width: 620px; margin: 0 auto; }
+#view.fs-on .mini { display: none !important; }
+.fs-on .mv-vid .vid { height: min(66vh, 120vw); }
+.play.fs-on .mv-vid .vid { height: min(60vh, 110vw); }
+.fs-on [data-fs] { background: var(--lime); border-color: var(--lime); }
+.fs-on [data-fs] svg { stroke: #0a0a0a; }
+@media (min-width: 900px) {
+  #view.fs-on .mv { max-width: 1500px; }
+  .fs-on .pg { display: grid; grid-template-columns: minmax(240px, 1fr) auto minmax(280px, 1fr); grid-template-areas: "pts mid ctl" "pts mid lst"; grid-template-rows: auto minmax(0, 1fr); gap: 0 28px; align-items: start; max-width: 1500px; margin: 0 auto; padding: 12px 24px 0; }
+  #view.fs-on .pg { padding: 0; }
+  .fs-on .pg-mid { grid-area: mid; width: min(calc((100vh - 190px) * .75), 46vw); }
+  .fs-on .pg-ctl { grid-area: ctl; } .fs-on .pg-pts { grid-area: pts; } .fs-on .pg-lst { grid-area: lst; }
+  .fs-on .pg-mid .mv-vid { margin: 0; max-width: none; border-radius: 16px; overflow: hidden; }
+  .fs-on .pg-mid .mv-vid .vid { width: 100%; height: calc(100vh - 190px); border-radius: 16px; }
+  .fs-on .pg .play-body, .fs-on .pg .mv-ctrl { max-width: none; margin: 0; padding-left: 0; padding-right: 0; }
+  .fs-on .pg-pts .mv-tabs { margin-top: 0; }
+  .fs-on .pg-ctl .p-name, .fs-on .pg-ctl .mv-name { margin-top: 0; }
+  .fs-on .pg-lst .sec-t { margin-top: 18px; }
+}

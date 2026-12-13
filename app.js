@@ -34,6 +34,30 @@ const S = {
 };
 S.theme = lsGet('ffsTheme', 'light') === 'dark' ? 'dark' : 'light';
 const setTheme = t => { document.documentElement.dataset.theme = t; };
+
+/* full screen takes the whole player (video, steps, timer, Up next), like the club site's player.
+   Where a phone can only put a video full screen (iPhone), the player fills the screen inside the app instead. */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOn = box => !!box && box.classList.contains('fs-on');
+function fsSync(box) {
+  const on = fsOn(box);
+  box.querySelectorAll('[data-fs]').forEach(b => { b.innerHTML = ICON[on ? 'fsx' : 'fs']; b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); });
+  setTheme(on || (!signedIn() && !S.local) ? 'dark' : S.theme);
+}
+function fsExit(box) {
+  if (!box || !fsOn(box)) return;
+  box.classList.remove('fs-on'); fsSync(box);
+  if (fsEl()) { try { const pr = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* already out */ } }
+}
+function fsToggle(box) {
+  if (fsOn(box)) return fsExit(box);
+  box.classList.add('fs-on'); box.scrollTop = 0; fsSync(box);
+  const go = box.requestFullscreen || box.webkitRequestFullscreen;
+  if (go) { try { const pr = go.call(box); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* stays full inside the app */ } }
+}
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => {
+  if (!fsEl()) document.querySelectorAll('.fs-on').forEach(b => { b.classList.remove('fs-on'); fsSync(b); });
+});
 const saveAll = () => { lsSet('ffsAuth', S.auth); lsSet('ffsLocal', S.local); lsSet('ffsPlayers', S.players); lsSet('ffsCur', S.cur); lsSet('ffsSet', S.set); };
 const cur = () => S.players.find(p => p.id === S.cur) || null;
 const signedIn = () => !!(S.auth && S.auth.uid);
@@ -417,7 +441,7 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
   const p = cur();
   queue = queue && queue.length ? queue : [{ id, v: vi }];
   let view = 'coach', tab = 'steps', speed = 1;
-  const leave = () => { voice.stop(); if (mvObs) mvObs.disconnect(); $('#tabs').hidden = false; };
+  const leave = () => { fsExit($('#view')); voice.stop(); if (mvObs) mvObs.disconnect(); $('#tabs').hidden = false; };
   const draw = () => {
     const m = MOVE[id], v = m.v[vi];
     let qi = queue.findIndex(q => q.id === id && q.v === vi); if (qi < 0) qi = queue.findIndex(q => q.id === id);
@@ -436,6 +460,7 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
     V(`<div class="mv">
       <div class="mv-bar"><button class="ib" id="mBack" aria-label="Back">${ICON.back}</button>
         <span class="mv-ctx">${esc(ctx || 'Move library')}${queue.length > 1 && qi >= 0 ? ` · ${qi + 1} of ${queue.length}` : ''}</span></div>
+      <div class="pg"><div class="pg-mid">
       <div class="mv-vid" id="mTap">
         <video class="vid" id="mVid" src="${videoUrl(clip)}" poster="${posterUrl(clip === v.c ? v.c : m.v[vi].c, 640)}" playsinline muted loop autoplay preload="metadata"></video>
         <div class="mv-fade">${m.v.length > 1 ? `<div class="chips" id="mLv">${m.v.map((x, i) => `<button data-i="${i}" aria-pressed="${i === vi}">${esc(x.l)}</button>`).join('')}</div>` : `<div class="chips">${lvlTag(v.l)}</div>`}
@@ -449,23 +474,23 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
           <button class="rb" id="mNext" aria-label="Next move" ${qi < 0 || qi >= queue.length - 1 ? 'disabled' : ''}>${ICON.next}</button>
           <span class="mv-time" id="mTime">0:00 / 0:00</span>
           <button class="spd" id="mSpd" aria-label="Playback speed" aria-pressed="${speed !== 1}">${speed === 1 ? '1×' : '0.5×'}</button>
-          <button class="ib sm" id="mFs" aria-label="Full screen">${ICON.fs}</button></div></div>
-      <div class="mv-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
+          <button class="ib sm" id="mFs" data-fs aria-label="Full screen">${ICON.fs}</button></div></div></div>
+      <div class="pg-ctl"><div class="mv-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
         <button class="ib" id="mAdd" aria-label="Add ${esc(m.name)} to a playlist">${PLUS}</button>
         <button class="ib" id="mHear" aria-pressed="false" aria-label="Hear Coach read the steps">${ICON.sound}</button></div>
       <p class="mv-done">${lvlTag(v.l)}${st ? `${esc(p.name)} has done this ${st.n}× (${mins(st.sec) || '<1'} min)` : `${esc(p.name)} hasn’t practiced this one yet`}</p>
-      <button class="btn main big" id="mGo">${ICON.play}Practice · 1 min</button>
-      <div class="mv-tabs" role="tablist"><button role="tab" data-t="steps" aria-selected="${tab === 'steps'}">Steps</button>${tips.length ? `<button role="tab" data-t="tips" aria-selected="${tab === 'tips'}">Coach tips</button>` : ''}</div>
+      <button class="btn main big" id="mGo">${ICON.play}Practice · 1 min</button></div>
+      <div class="pg-pts"><div class="mv-tabs" role="tablist"><button role="tab" data-t="steps" aria-selected="${tab === 'steps'}">Steps</button>${tips.length ? `<button role="tab" data-t="tips" aria-selected="${tab === 'tips'}">Coach tips</button>` : ''}</div>
       <div id="mSteps" ${tab === 'steps' ? '' : 'hidden'}><p class="mv-d">${esc(v.d)}</p><ol class="steps">${(v.s || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
-      <div id="mTips" ${tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div>
-      ${queue.length > 1 ? `<h2 class="sec-t">UP NEXT</h2><div class="list">${queue.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
+      <div id="mTips" ${tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div></div>
+      ${queue.length > 1 ? `<div class="pg-lst"><h2 class="sec-t">UP NEXT</h2><div class="list">${queue.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
         <button class="item${i === qi ? ' now' : ''}" data-q="${i}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(qv.c, 320)}">
-        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${i === qi ? '<span class="lime">Now</span>' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div>` : ''}
+        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${i === qi ? '<span class="lime">Now</span>' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div></div>` : ''}</div>
       <div class="mini" id="mMini" hidden><img alt="" src="${posterUrl(v.c, 320)}"><b>${esc(m.name)}</b>
         <button class="rb main" id="mMPlay" aria-label="Pause">${ICON.pause}</button>
         <button class="rb" id="mMNext" aria-label="Next move" ${qi < 0 || qi >= queue.length - 1 ? 'disabled' : ''}>${ICON.next}</button></div>
     </div>`);
-    $('#mAdd').onclick = () => addToPlaylist(id, vi);
+    $('#mAdd').onclick = () => { fsExit($('#view')); addToPlaylist(id, vi); };
     const vid = $('#mVid'), go = i => { voice.stop(); id = queue[i].id; vi = queue[i].v; draw(); };
     vid.playbackRate = speed;
     const sync = () => {
@@ -485,7 +510,8 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
     $('#mPrev').onclick = () => go(qi - 1);
     $('#mNext').onclick = () => go(qi + 1); $('#mMNext').onclick = () => go(qi + 1);
     $('#mSpd').onclick = () => { speed = speed === 1 ? .5 : 1; vid.playbackRate = speed; const b = $('#mSpd'); b.textContent = speed === 1 ? '1×' : '0.5×'; b.setAttribute('aria-pressed', speed !== 1); };
-    $('#mFs').onclick = () => { if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {}); else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen(); };
+    $('#mFs').onclick = () => fsToggle($('#view'));
+    fsSync($('#view')); if (fsOn($('#view'))) $('#view').scrollTop = 0;
     $('#mProg').onclick = e => { const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
       if (segs > 1) { const i = Math.min(segs - 1, Math.floor(x * segs)); if (i !== qi) return go(i); }
       if (vid.duration) vid.currentTime = (segs > 1 ? x * segs - qi : x) * vid.duration; };
@@ -495,7 +521,7 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
       voice.play(v.voice); hear.setAttribute('aria-pressed', 'true');
       if (voice.a) voice.a.onended = () => hear.setAttribute('aria-pressed', 'false');
     };
-    $('#mBack').onclick = () => { leave(); back(); };
+    $('#mBack').onclick = () => { if (fsOn($('#view'))) return fsExit($('#view')); leave(); back(); };
     const lv = $('#mLv'); if (lv) lv.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { vi = +b.dataset.i; voice.stop(); draw(); } };
     const an = $('#mAng'); if (an) an.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { view = b.dataset.a; draw(); } };
     $('#view').querySelector('.mv-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t;
@@ -840,6 +866,7 @@ const ICON = {
   prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5 9 12l10 7z"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
   fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  fsx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
 };
 function drawPlay() {
   const el = $('#play');
@@ -857,6 +884,7 @@ function buildPlay(el) {
       <span class="play-ctx">${esc(P.ctx)} · ${P.i + 1} of ${n}</span>
       <button class="ib" id="pSnd" aria-pressed="${S.set.voice}" aria-label="${S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'}">${ICON[S.set.voice ? 'sound' : 'mute']}</button>
       <button class="ib" id="pX" aria-label="Close the session">${ICON.close}</button></div>
+    <div class="pg"><div class="pg-mid">
     <div class="mv-vid" id="pTap">
       <video class="vid" id="pVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video>
       <div class="mv-fade"><div class="chips">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span></div></div>
@@ -870,25 +898,27 @@ function buildPlay(el) {
         <button class="rb" id="pSkip" aria-label="Skip ahead">${ICON.next}</button>
         <span class="mv-time" id="pTime">Get ready</span>
         <button class="spd" id="pSpd" aria-label="Video speed" aria-pressed="${P.speed !== 1}">${P.speed === 1 ? '1×' : '0.5×'}</button>
-        <button class="ib sm" id="pFs" aria-label="Full screen">${ICON.fs}</button></div></div>
-    <div class="play-body">
+        <button class="ib sm" id="pFs" data-fs aria-label="Full screen">${ICON.fs}</button></div></div></div>
+    <div class="play-body pg-ctl">
       <div class="p-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
         <div class="p-clock"><small id="pLbl">Starts in</small><div class="clock" id="pClock">${fmt(restSecs())}</div></div></div>
       <p class="mv-done">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span><span id="pVoice">${S.set.voice ? 'Coach reads the steps out loud' : 'Coach’s voice is off'}</span></p>
-      <div id="pSlot"></div>
+      <div id="pSlot"></div></div>
+    <div class="play-body pg-pts">
       <div class="mv-tabs" role="tablist"><button role="tab" data-t="steps" aria-selected="${P.tab === 'steps'}">Steps</button>${tips.length ? `<button role="tab" data-t="tips" aria-selected="${P.tab === 'tips'}">Coach tips</button>` : ''}</div>
       <div id="pSteps" ${P.tab === 'steps' ? '' : 'hidden'}><p class="mv-d">${esc(v.d || '')}</p><ol class="steps">${(v.s || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
-      <div id="pTips" ${P.tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div>
-      ${n > 1 ? `<h2 class="sec-t">UP NEXT</h2><div class="list">${P.items.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
+      <div id="pTips" ${P.tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div></div>
+      ${n > 1 ? `<div class="play-body pg-lst"><h2 class="sec-t">UP NEXT</h2><div class="list">${P.items.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
         <button class="item${i === P.i ? ' now' : ''}" data-pq="${i}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(qv.c, 320)}">
-        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${q.secs} sec${i === P.i ? ' · <span class="lime">Now</span>' : i < P.i ? ' · done' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div>` : ''}
+        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${q.secs} sec${i === P.i ? ' · <span class="lime">Now</span>' : i < P.i ? ' · done' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div></div>` : ''}
     </div>`;
   const vid = $('#pVid'); vid.playbackRate = P.speed;
-  $('#pX').onclick = quitAsk; $('#pBack').onclick = quitAsk; $('#pSnd').onclick = toggleSound;
+  const exitTap = () => { if (fsOn(el)) fsExit(el); else quitAsk(); };   // in full screen, X goes back to the normal player and keeps playing
+  $('#pX').onclick = exitTap; $('#pBack').onclick = exitTap; $('#pSnd').onclick = toggleSound;
   $('#pPrev').onclick = prev; $('#pSkip').onclick = next; $('#pPlay').onclick = togglePause;
   $('#pTap').onclick = e => { if (!e.target.closest('button')) togglePause(); };
   $('#pSpd').onclick = () => { P.speed = P.speed === 1 ? .5 : 1; vid.playbackRate = P.speed; const b = $('#pSpd'); b.textContent = P.speed === 1 ? '1×' : '0.5×'; b.setAttribute('aria-pressed', P.speed !== 1); };
-  $('#pFs').onclick = () => { if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {}); else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen(); };
+  $('#pFs').onclick = () => fsToggle(el); fsSync(el);
   el.querySelector('.mv-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; P.tab = b.dataset.t;
     el.querySelectorAll('.mv-tabs [data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); $('#pSteps').hidden = P.tab !== 'steps'; $('#pTips').hidden = P.tab !== 'tips'; };
   el.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { const i = +b.dataset.pq; if (i === P.i) return; P.i = i; phase('rest'); });
@@ -918,7 +948,7 @@ function quitAsk() {
 }
 function closePlay() {
   clearInterval(P.timer); voice.stop(); if (P.lock) P.lock.release().catch(() => {});
-  const el = $('#play'); if (el) el.remove(); document.body.style.overflow = '';
+  const el = $('#play'); if (el) { fsExit(el); el.remove(); } document.body.style.overflow = '';
 }
 function finish(full) {
   const sess = P; closePlay(); P = null;

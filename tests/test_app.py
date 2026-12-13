@@ -269,6 +269,18 @@ def test_player_has_back_sound_close_and_full_video(open_app, fb):
     assert page.evaluate("window.__ffs.P.paused") is True and page.get_attribute("#pPlay", "aria-label") == "Play"
     page.click("#pPlay")
     shot(page, "player")
+    # full screen takes the whole player, like the site: video, timer, steps and Up next stay together
+    page.click("#pFs")
+    page.wait_for_function("document.querySelector('#play').classList.contains('fs-on')")
+    assert page.get_attribute("#pFs", "aria-label") == "Exit full screen"
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    for el in ("#pVid", "#pClock", "#pPlay", "#pSteps", ".pg-lst"):
+        assert page.locator(el).is_visible(), el
+    shot(page, "player-full-screen")
+    page.click("#pX")                                                    # X leaves full screen and keeps playing
+    page.wait_for_function("!document.querySelector('#play').classList.contains('fs-on')")
+    assert page.locator("#qStop").count() == 0 and page.evaluate("window.__ffs.P !== null && !window.__ffs.P.paused")
+    assert page.evaluate("document.documentElement.dataset.theme") == "light"
     page.click("#pPrev")
     page.wait_for_selector("#pStart")
     page.click("[data-pq='2']")                                          # jump to a move in Up next
@@ -523,3 +535,29 @@ def test_gate_has_court_lines(open_app, fb):
     page.wait_for_selector("#gMake")
     assert page.locator(".gate .field").count() == 1
     shot(page, "gate-field")
+
+
+def test_full_screen_on_a_computer_has_three_columns(open_app, fb):
+    page = open_app(fb, w=1280, h=800, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("[data-tab=moves]")
+    page.click("[data-mv=v-pull]")
+    page.wait_for_selector("#mVid")
+    page.click("#mFs")
+    page.wait_for_function("document.querySelector('#view').classList.contains('fs-on')")
+    for el in ("#mVid", "#mSteps", "#mGo", ".pg-lst", "#mBack"):
+        assert page.locator(el).is_visible(), el
+    pts, mid, ctl = (page.locator(c).bounding_box() for c in (".pg-pts", ".pg-mid", ".pg-ctl"))
+    assert pts["x"] < mid["x"] < ctl["x"] and max(pts["y"], mid["y"], ctl["y"]) < 200   # steps | video | name, controls, Up next
+    assert page.locator("#mVid").bounding_box()["height"] > 0.6 * 800
+    shot(page, "move-full-screen-desktop")
+    page.click("#mBack")                                                 # first Back only leaves full screen
+    page.wait_for_function("!document.querySelector('#view').classList.contains('fs-on')")
+    assert page.locator("#mVid").count() == 1
+    page.click("#mGo")
+    page.wait_for_selector("#play #pStart")
+    page.click("#pFs")
+    page.wait_for_function("document.querySelector('#play').classList.contains('fs-on')")
+    vid, clock, steps = (page.locator(c).bounding_box() for c in ("#pVid", "#pClock", "#pSteps"))
+    assert steps["x"] < vid["x"] < clock["x"]
+    shot(page, "player-full-screen-desktop")
