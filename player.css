@@ -377,5 +377,6 @@
 
 /* App changes (Dec 13): Coach view / My view sit in the video's top left corner, small, over the picture */
 #ffslx .pvid .views{position:absolute;left:12px;top:12px;z-index:5;margin:0;padding:3px;gap:3px;background:rgba(10,10,10,.62);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-#ffslx .pvid .views button{min-height:30px;padding:0 12px;font-size:10px;letter-spacing:.9px;gap:5px}
-#ffslx .pvid .views button svg{width:12px;height:12px}
+#ffslx .pvid .views button{min-height:26px;padding:0 9px;font-size:9px;letter-spacing:.7px;gap:4px}
+#ffslx .pvid .views button svg{width:11px;height:11px}
+#ffslx .player:has(.pvid .views) .pslow{padding:5px 9px;font-size:9px;letter-spacing:.08em}
