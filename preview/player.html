@@ -208,7 +208,7 @@ import { MOVE, videoUrl, posterUrl, voiceUrl } from '../data.js';
 const PLAN = [ ['pull-push', 0], ['v-pull', 0], ['sole-circles', 0] ];
 const WORK = 30, REST = 10, LEVELS = { Easy: 1, Medium: 2, Hard: 3 };
 const $ = id => document.getElementById(id);
-const items = PLAN.map(([id, k]) => { const m = MOVE[id], v = m.v[k]; return { id, name: m.name, lvl: v.l, clip: v.c, me: v.me || m.fp || '', steps: v.s || [], voice: voiceUrl(v.voice) }; });
+const items = PLAN.map(([id, k]) => { const m = MOVE[id], v = m.v[k]; return { id, name: m.name, lvl: v.l, clip: v.c, me: v.me || (m.fp && v.l === 'Easy' ? m.fp : ''), steps: v.s || [], voice: voiceUrl(v.voice) }; });
 const N = items.length;
 const OPT = { coach: true, rest: 10, sound: true, slow: false };
 const ROWS = [
@@ -256,11 +256,17 @@ function labels(i) {
   $('lvl').innerHTML = lvlHTML(it.lvl); $('nm').textContent = it.name;
   const nx = items[i + 1]; $('nxt').innerHTML = nx ? `Next: <b>${nx.name}</b>` : 'Last move';
   [...seg.children].forEach((s, k) => { s.className = k < i ? 'd' : ''; s.style.setProperty('--p', 0); });
+  drawViews();
 }
 $('list').innerHTML = items.map((it, i) => `<li><em>${i + 1}</em><span>${it.name}</span><small>${it.lvl} · ${WORK} sec</small></li>`).join('');
 
 /* ---------- the session ---------- */
-const S = { i: 0, phase: 'start', left: 0, run: false, steps: 0, k: -1 };
+const S = { i: 0, phase: 'start', left: 0, run: false, steps: 0, k: -1, view: 'coach' };
+const clipOf = it => S.view === 'me' && it.me ? it.me : it.clip;   // the view you picked stays on for every move that has it
+function drawViews() {
+  const it = items[S.i], eff = S.view === 'me' && it.me ? 'me' : 'coach';
+  document.querySelectorAll('.vw [data-v]').forEach(x => { x.classList.toggle('on', x.dataset.v === eff); if (x.dataset.v === 'me') x.hidden = !it.me; });
+}
 let tick = null, last = 0;
 const mmss = t => { t = Math.max(0, Math.ceil(t)); return t < 60 ? String(t) : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
@@ -276,7 +282,7 @@ function phase(p) {
 function coach(i) {   // the coach reads the steps over the move in slow motion
   if (!OPT.coach) return rest(i);
   S.i = i; labels(i); const it = items[i];
-  swapTo(it.clip, .5); phase('coach');
+  swapTo(clipOf(it), .5); phase('coach');
   const n = it.steps.length; $('dots').innerHTML = it.steps.map(() => '<i><b></b></i>').join('');
   S.k = -1; S.left = Math.max(8, n * 3.2); S.total = S.left; S.run = true;
   if (isSound() && it.voice) { aud.src = it.voice; aud.currentTime = 0; aud.play().catch(() => {}); aud.onended = () => { if (S.phase === 'coach') countdown(); }; }
@@ -290,14 +296,14 @@ function stepAt() {
 }
 let cdT = [];
 function countdown() {
-  aud.pause(); phase('count'); S.run = false; const it = items[S.i]; setVid(vA, it.clip, OPT.slow ? .5 : 1);
+  aud.pause(); phase('count'); S.run = false; const it = items[S.i]; setVid(vA, clipOf(it), OPT.slow ? .5 : 1);
   const c = $('count'); [3, 2, 1, 'Go'].forEach((x, j) => cdT.push(setTimeout(() => {
     c.innerHTML = `<span class="bb ${x === 'Go' ? 'go' : ''}">${x}</span>`;
     if (x === 'Go') { beep(1320, .25, .3); vib(120); flash(); cdT.push(setTimeout(() => { c.innerHTML = ''; work(); }, 650)); } else { beep(660, .1); vib(30); }
   }, j * 900)));
 }
 function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
-function goNow() { beep(1320, .25, .3); vib(120); flash(); setVid(vA, items[S.i].clip, OPT.slow ? .5 : 1); work(); }
+function goNow() { beep(1320, .25, .3); vib(120); flash(); setVid(vA, clipOf(items[S.i]), OPT.slow ? .5 : 1); work(); }
 function work() { phase('work'); S.left = WORK; S.total = WORK; S.run = true; $('timer').classList.remove('last'); }
 function moveDone() {
   S.run = false; beep(1046, .18, .3); setTimeout(() => beep(1568, .3, .3), 140); vib([60, 40, 120]); flash();
@@ -306,7 +312,7 @@ function moveDone() {
   setTimeout(() => { $('done').innerHTML = ''; S.i + 1 < N ? coach(S.i + 1) : finish(); }, 1300);
 }
 function rest(i) {   // the next move is shown while you catch your breath
-  S.i = i; labels(i); const it = items[i]; swapTo(it.clip, 1); phase('rest');
+  S.i = i; labels(i); const it = items[i]; swapTo(clipOf(it), 1); phase('rest');
   $('rest').querySelector('.lab').innerHTML = (i === 0 ? 'Get ready' : 'Up next') + ` · Move ${i + 1} of ${N}`; $('rLvl').innerHTML = lvlHTML(it.lvl); $('rNm').textContent = it.name;
   S.left = OPT.rest; S.total = OPT.rest; S.run = true; $('rn').textContent = OPT.rest;
 }
@@ -351,9 +357,10 @@ $('restGo').onclick = () => goNow();
 $('restAdd').onclick = () => { S.left += 10; S.total += 10; };
 $('snd').onclick = () => { setOpt('sound', !OPT.sound); showCtl(); };
 document.querySelectorAll('.vw [data-v]').forEach(b => b.onclick = () => {
-  const it = items[S.i]; const clip = b.dataset.v === 'me' && it.me ? it.me : it.clip;
-  document.querySelectorAll('.vw [data-v]').forEach(x => x.classList.toggle('on', x === b));
-  setVid(vA, clip, vA.playbackRate); showCtl();
+  S.view = b.dataset.v; drawViews();
+  const clip = clipOf(items[S.i]), t = vA.currentTime, v = vA;
+  if (v.dataset.clip !== clip) { v.addEventListener('loadedmetadata', () => { try { v.currentTime = Math.min(t, Math.max(0, (v.duration || t) - .1)); } catch (e) {} }, { once: true }); setVid(v, clip, v.playbackRate); }
+  showCtl();
 });
 function setOpt(k, v) {
   OPT[k] = v; drawSets();
