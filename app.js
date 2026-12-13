@@ -415,7 +415,7 @@ function trainView() {   // everything you can press play on: the 4-week plan, y
     <h2 class="sec-t">COACH PLAYLISTS</h2>
     <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${cover(f.items[0])}">
       <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>`);
-  const up = $('#tWeeks .up'); if (up) $('#tWeeks').scrollLeft = Math.max(0, up.offsetLeft - 16);
+  const up = $('#tWeeks .up'), row = $('#tWeeks'); if (up) row.scrollLeft = Math.max(0, up.getBoundingClientRect().left - row.getBoundingClientRect().left - 16);
   $('#view').querySelectorAll('[data-wk]').forEach(b => b.onclick = () => listView(PLAN[b.dataset.wk - 1]));
   $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
   $('#view').querySelectorAll('[data-my]').forEach(b => b.onclick = () => myListView(b.dataset.my));
