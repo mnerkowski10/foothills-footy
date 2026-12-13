@@ -184,7 +184,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <script type="module">
 import { MOVE, videoUrl, posterUrl, voiceUrl } from '../../data.js';
 
-const PLAN = [ ['pull-push', 0], ['v-pull-back', 0], ['sole-circles', 0] ];
+const PLAN = [ ['pull-push', 0], ['v-pull', 0], ['sole-circles', 0] ];
 const WORK = 30, REST = 10, LEVELS = { Easy: 1, Medium: 2, Hard: 3 };
 const $ = id => document.getElementById(id);
 const items = PLAN.map(([id, k]) => { const m = MOVE[id], v = m.v[k]; return { id, name: m.name, lvl: v.l, clip: v.c, me: v.me || m.fp || '', steps: v.s || [], voice: voiceUrl(v.voice) }; });
