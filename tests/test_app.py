@@ -128,14 +128,14 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     add_player(page, "Leo")
     page.wait_for_selector("#hSow")
     assert "HI, LEO." in page.inner_text(".hb-hi")
-    assert "0 sessions" in page.inner_text(".wk")
+    assert "0 SESSIONS" in page.inner_text(".wk").upper()
     page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "0"
     page.click("#whoBtn")
     page.click("text=Sam")
     page.click("#tabs .tab-home")
     assert "HI, SAM." in page.inner_text(".hb-hi")
-    assert "1 session" in page.inner_text(".wk")
+    assert "1 SESSION" in page.inner_text(".wk").upper()
     page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "1"     # day streak
 
@@ -322,7 +322,7 @@ def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_
     page.wait_for_selector("#hSow")
     assert "1 of 3 times this week" in page.inner_text(".sow") and page.locator(".tk .pips .on").count() == 1
     assert page.inner_text("#hSow b") == name
-    assert page.locator(".wk-d .on").count() == 1 and "1 session" in page.inner_text(".wk")
+    assert page.locator(".wk-d .on").count() == 1 and "1 SESSION" in page.inner_text(".wk").upper()
     page.click("#hTrain")
     page.wait_for_selector("#play")
     assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
