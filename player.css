@@ -1,6 +1,7 @@
 /* The session player: copied from the club site's Skill Library player (foothillsfooty.com/skill-library), so it looks and works the same.
    Every rule is scoped to #ffslx, the player's own box, as it is on the site. Only the first block is new: it stops the app's own styles leaking in. */
-#ffslx .vid{width:auto;max-height:none;margin:0;display:block;object-fit:initial}
+#ffslx .vid{width:auto;max-height:none;margin:0;display:block;object-fit:initial;aspect-ratio:auto}
+#ffslx li.done{text-align:left;padding-top:0}
 #ffslx .steps{counter-reset:none;margin:0}
 #ffslx .steps li::before{content:none;display:none}
 #ffslx .clock{text-align:initial}
