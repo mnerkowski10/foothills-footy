@@ -306,7 +306,7 @@ select.pl-lv option { background: #171717; color: var(--txt); }
 .am-bar .btn { max-width: 520px; margin: 0 auto; display: flex; }
 
 /* ---------- court lines on the opening screens ---------- */
-.field { position: absolute; left: 50%; top: 0; width: min(100%, 620px); height: 430px; transform: translateX(-50%); fill: none; stroke: var(--lime); stroke-opacity: .26; stroke-width: 2; pointer-events: none; }   /* the same court, at the same size, as the home page */
+.field { position: absolute; left: 50%; top: 120px; width: min(100%, 620px); height: 430px; transform: translateX(-50%); fill: none; stroke: var(--lime); stroke-opacity: .26; stroke-width: 2; pointer-events: none; }   /* the same court, at the same size, as the home page */
 .field .spot { fill: var(--lime); fill-opacity: .45; stroke: none; }
 .splash > :not(.field) { position: relative; }
 .gate { position: relative; overflow: hidden; margin: -16px -16px 0; padding: 42px 22px 26px; min-height: calc(100dvh - 60px); background: radial-gradient(120% 60% at 50% 18%, #16210a, var(--bg) 72%); }
