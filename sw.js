@@ -1,6 +1,6 @@
 // Foothills Skills & Drills service worker: lets the app install on a phone and open offline.
-const V = 'ffskills-v17';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'firebase/config.js', 'manifest.webmanifest',
+const V = 'ffskills-v18';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'player.js', 'player.css', 'data.js', 'firebase/config.js', 'manifest.webmanifest',
 ];
 const BADGE = ['https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.svg', 'https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-badge.png',
   'https://irp.cdn-website.com/1b63753e/dms3rep/multi/ffc-logo-341c823e.svg'];

@@ -23,8 +23,8 @@ def start_week(page, n=1):
 
 
 def skip_rest(page):
-    """Press "Start now" if the rest screen is showing. Done in the page so a redraw can't race it."""
-    page.evaluate("document.querySelector('#pStart') && document.querySelector('#pStart').click()")
+    """Start the move now if Coach is still reading the steps or counting down. Done in the page so a redraw can't race it."""
+    page.evaluate("(() => { const p = window.__ffs.P; if (p && p.phase !== 'go') p.startGo(); })()")
 
 
 def run_session(page):
@@ -237,57 +237,55 @@ def test_footer_has_outline_icons_white_labels_and_logo_in_the_middle(open_app, 
     shot(page, "footer")
 
 
-def test_player_has_back_sound_close_and_full_video(open_app, fb):
+def test_player_is_the_sites_player(open_app, fb):
     page = open_app(fb, speed=4, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     start_week(page)
-    page.wait_for_selector("#play #pStart")
-    for b in ("#pBack", "#pSnd", "#pX", "#pVid", "#pPrev", "#pPlay", "#pSkip", "#pSpd", "#pFs"):
-        assert page.locator(b).is_visible()
-    # video and steps together, like the site's player: no separate "First up" screen
-    assert page.locator("#pSteps .steps li").count() >= 1 and page.locator("#pReady").is_visible()
-    assert "Week 1 · 1 of 10" in page.inner_text(".play-ctx")
-    assert page.inner_text("#pLbl").upper() == "STARTS IN" and page.locator("#pPrev").is_disabled()
-    assert "First up" not in page.inner_text("#play")
-    assert page.evaluate("window.__ffs.S.set.voice") is True
-    page.click("#pSnd")
-    assert page.evaluate("window.__ffs.S.set.voice") is False
-    assert page.get_attribute("#pSnd", "aria-pressed") == "false"
-    skip_rest(page)
-    page.wait_for_function("window.__ffs.P.phase === 'work'", timeout=10000)
-    assert page.inner_text("#pLbl").upper() == "TIME LEFT" and page.locator("#pReady").is_hidden() and page.locator("#pStart").count() == 0
-    assert "/ 1:00" in page.inner_text("#pTime")
+    page.wait_for_selector("#play")
+    for b in ("#pX", "#pSet", "#pHelp", "#pVid", "#pBk", "#pTog", "#pNx", "#pSpd", "#pFs"):
+        assert page.locator(b).is_visible(), b
+    # Coach goes first: the move plays while the steps are read, and the player waits for that before the move starts
+    st = page.evaluate("window.__ffs.P")
+    assert st["phase"] == "rest" and st["voice"] is True and st["i"] == 0
+    assert "Start" in page.inner_text("#pTog")
+    assert "Week 1" in page.inner_text("#play .pbar")
+    assert page.locator("#play .ppts .steps li").count() >= 1 and page.locator("#play .plist li").count() == 10
     box = page.locator("#pVid").bounding_box()
-    assert box["height"] > 0.45 * page.viewport_size["height"]          # a big video, with the steps under it
-    # the footer tabs stay hidden under the player
-    assert page.evaluate("document.querySelector('#play').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
-    page.click("#pTap")
-    assert page.evaluate("window.__ffs.P.paused") is True
-    page.click("#pTap")
-    assert page.evaluate("window.__ffs.P.paused") is False
-    page.click("#pPlay")
-    assert page.evaluate("window.__ffs.P.paused") is True and page.get_attribute("#pPlay", "aria-label") == "Play"
-    page.click("#pPlay")
-    shot(page, "player")
-    # full screen takes the whole player, like the site: video, timer, steps and Up next stay together
-    page.click("#pFs")
-    page.wait_for_function("document.querySelector('#play').classList.contains('fs-on')")
-    assert page.get_attribute("#pFs", "aria-label") == "Exit full screen"
-    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
-    for el in ("#pVid", "#pClock", "#pPlay", "#pSteps", ".pg-lst"):
-        assert page.locator(el).is_visible(), el
-    shot(page, "player-full-screen")
-    page.click("#pX")                                                    # X leaves full screen and keeps playing
-    page.wait_for_function("!document.querySelector('#play').classList.contains('fs-on')")
-    assert page.locator("#qStop").count() == 0 and page.evaluate("window.__ffs.P !== null && !window.__ffs.P.paused")
-    assert page.evaluate("document.documentElement.dataset.theme") == "light"
-    page.click("#pPrev")
-    page.wait_for_selector("#pStart")
-    page.click("[data-pq='2']")                                          # jump to a move in Up next
-    assert page.evaluate("window.__ffs.P.i") == 2 and "1 of 10" not in page.inner_text(".play-ctx")
-    page.click("#pBack")                                                 # back asks before stopping
+    assert box["height"] > 0.6 * page.viewport_size["height"]           # a big video, like the site
+    assert page.locator("#play .pmb").bounding_box()["y"] < page.viewport_size["height"]
+    assert page.evaluate("getComputedStyle(document.querySelector('#play')).backgroundColor") == "rgb(10, 10, 10)"
+    assert page.evaluate("document.querySelector('#ffslx').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
+    shot(page, "player-coach")
+    # the site's "Between moves" settings
+    page.click("#pSet")
+    page.wait_for_selector("#play ~ .psheet, .psheet")
+    assert "Between moves" in page.inner_text(".psheet")
+    page.click(".psheet button:has-text('5 sec')")
+    assert page.evaluate("window.__ffs.S.set.rest") == 5
+    page.click(".psheet button:has-text('Off')")
+    assert page.evaluate("window.__ffs.P.voice") is False
+    page.click(".psheet .psdone")
+    assert page.locator(".psheet").count() == 0
+    skip_rest(page)
+    page.wait_for_function("window.__ffs.P.phase === 'go'", timeout=10000)
+    assert "/ 1:00" in page.inner_text("#pTime") and page.get_attribute("#pTog", "aria-label") == "Pause"
+    page.click("#pTog")
+    assert page.evaluate("window.__ffs.P.run") is False and page.get_attribute("#pTog", "aria-label") == "Resume"
+    page.click("#pTog")
+    assert page.evaluate("window.__ffs.P.run") is True
+    shot(page, "player-go")
+    page.click("#pNx")
+    assert page.evaluate("window.__ffs.P.i") == 1 and page.evaluate("window.__ffs.P.phase") == "rest"
+    page.click("#pBk")
+    assert page.evaluate("window.__ffs.P.i") == 0
+    page.click("#pX")                                                    # X asks before quitting
     page.wait_for_selector("#qStop")
+    assert "Are you sure you want to quit?" in page.inner_text(".pq")
+    page.click("#qKeep")
+    assert page.locator(".pq").count() == 0 and page.evaluate("window.__ffs.P") is not None
+    page.click("#pX")
     page.click("#qStop")
+    page.wait_for_selector("#play", state="detached")
 
 
 def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
@@ -314,7 +312,7 @@ def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
     assert page.locator(".wk-d .on").count() == 1 and "1 session this week" in page.inner_text(".wk")
     page.click("#hTrain")
     page.wait_for_selector("#play")
-    assert "Week 1" in page.inner_text(".play-ctx")
+    assert "Week 1" in page.inner_text("#play .pbar")
     page.click("#pX")
     page.click("#qStop")
     page.wait_for_selector("#hPick")
@@ -555,9 +553,7 @@ def test_full_screen_on_a_computer_has_three_columns(open_app, fb):
     page.wait_for_function("!document.querySelector('#view').classList.contains('fs-on')")
     assert page.locator("#mVid").count() == 1
     page.click("#mGo")
-    page.wait_for_selector("#play #pStart")
-    page.click("#pFs")
-    page.wait_for_function("document.querySelector('#play').classList.contains('fs-on')")
-    vid, clock, steps = (page.locator(c).bounding_box() for c in ("#pVid", "#pClock", "#pSteps"))
-    assert steps["x"] < vid["x"] < clock["x"]
+    page.wait_for_selector("#play")
+    vid, pts, lst = (page.locator(c).bounding_box() for c in ("#pVid", "#play .ppts", "#play .plst"))
+    assert vid["x"] < pts["x"] < lst["x"]                                # the site's computer layout: video | steps | playlist
     shot(page, "player-full-screen-desktop")

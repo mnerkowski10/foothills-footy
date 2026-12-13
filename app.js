@@ -2,6 +2,7 @@
 // Accounts and progress use Firebase over REST (Auth + Firestore), the same way Make 24 does.
 import { firebaseConfig } from './firebase/config.js';
 import { MOVES, MOVE, SECTIONS, PLAN, PLAN_TIMES, FAVS, BADGES, LOGO, SKILL_WEEKS, SKILL_WEEKS_START, SKILL_WEEK_GOAL, videoUrl, posterUrl, voiceUrl } from './data.js';
+import { startPlayer, playerState } from './player.js';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -759,8 +760,7 @@ function settingsView() {
       <button class="item" id="sAdd"><span class="dot" style="--c:#0a0a0a;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>
     <h2 class="sec-t">SESSIONS</h2>
     <div class="card">
-      <div class="toggle"><span><b>Coach’s voice</b><small>Coach reads the steps before each move.</small></span><button class="sw" id="sVoice" aria-pressed="${S.set.voice}" aria-label="Coach’s voice"></button></div>
-      <div style="padding-top:6px"><b>Rest between moves</b><div class="chips" id="sRest">${[5, 10, 20].map(n => `<button data-r="${n}" aria-pressed="${S.set.rest === n}">${n} seconds</button>`).join('')}</div></div>
+      <div><b>Rest between moves</b><small class="hint">Used when Coach’s instructions are off in the player.</small><div class="chips" id="sRest">${[5, 10, 20].map(n => `<button data-r="${n}" aria-pressed="${S.set.rest === n}">${n} seconds</button>`).join('')}</div></div>
     </div>
     <h2 class="sec-t">ACCOUNT</h2>
     <div class="card">${hasAccount()
@@ -774,7 +774,6 @@ function settingsView() {
   $('#view').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editPlayerSheet(S.players.find(p => p.id === b.dataset.ed)));
   $('#sAdd').onclick = () => { sheet(`<h2>Add a player</h2>${playerForm()}`); wirePlayerForm(null, () => { sheetClose(); toast('Player added'); route(); }); };
   $('#sTheme').onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; S.theme = b.dataset.th; lsSet('ffsTheme', S.theme); setTheme(S.theme); settingsView(); };
-  $('#sVoice').onclick = e => { S.set.voice = !S.set.voice; saveAll(); e.currentTarget.setAttribute('aria-pressed', S.set.voice); };
   $('#sRest').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.set.rest = +b.dataset.r; saveAll(); settingsView(); };
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#sOut', signOutAsk); on('#sMake', () => accountSheet('create')); on('#sIn', () => accountSheet('in'));
@@ -791,168 +790,17 @@ const voice = {
   stop() { if (this.a) { this.a.pause(); this.a.removeAttribute('src'); } },
 };
 
-/* ---------- the session player ---------- */
+/* ---------- the session player: the club site's own player (player.js) ---------- */
 let P = null;
 function startSession(sess) {
-  voice.unlock();
-  const ctx = sess.kind === 'plan' ? sess.name.split(':')[0] : sess.name;
-  P = { ...sess, ctx, i: 0, phase: 'rest', left: 0, end: 0, paused: false, worked: sess.items.map(() => 0), workStart: 0, timer: null, lock: null, drawn: -1, tab: 'steps', speed: 1 };
-  const el = document.createElement('div'); el.className = 'play'; el.id = 'play'; document.body.appendChild(el);
-  document.body.style.overflow = 'hidden';
-  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (P) P.lock = l; }).catch(() => {});
-  phase('rest');
-  P.timer = setInterval(tick, 200);
+  voice.stop();
+  P = sess;
+  startPlayer(sess.items.map(it => ({ id: it.id, ver: it.v, sec: it.secs })), sess.name, (full, worked) => finish(sess, full, worked),
+    { rest: S.set.rest || 10, onRest: n => { S.set.rest = n; saveAll(); } });
 }
-const restSecs = () => S.set.rest || 10;
-const SPEED = window.__speed || 1;   // tests run the clock faster
-function phase(ph) {
-  P.phase = ph; P.paused = false;
-  const it = P.items[P.i];
-  P.left = (ph === 'rest' ? restSecs() : ph === 'count' ? 3 : it.secs) * 1000 / SPEED;
-  P.end = Date.now() + P.left;
-  if (ph === 'work') P.workStart = Date.now();
-  if (ph === 'rest' && S.set.voice) voice.play(vOf(it.id, it.v).voice); else if (ph !== 'rest') voice.stop();
-  if (navigator.vibrate && ph !== 'rest') navigator.vibrate(ph === 'work' ? 120 : 40);
-  drawPlay();
-}
-function tick() {
-  if (!P || P.paused) return;
-  const left = Math.max(0, P.end - Date.now()), it = P.items[P.i];
-  if (P.phase === 'work') P.worked[P.i] = Math.max(P.worked[P.i], Math.round((it.secs * 1000 / SPEED - left) * SPEED / 1000));
-  const sec = Math.ceil(left * SPEED / 1000), c = $('#pClock');
-  if (P.phase === 'count') { const n = String(Math.max(1, sec)); if (c && c.textContent !== n) { c.textContent = n; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; } const r = $('#pReadyC'); if (r) r.textContent = '0:0' + n; }
-  else {
-    if (c) c.textContent = fmt(sec);
-    if (P.phase === 'rest') { const r = $('#pReadyC'); if (r) r.textContent = fmt(sec); }
-    else { const done = Math.min(it.secs, it.secs - sec), t = $('#pTime'), f = $('#pFill');
-      if (t) t.textContent = fmt(done) + ' / ' + fmt(it.secs);
-      if (f) f.style.width = (P.segs > 1 ? done / it.secs * 100 : (P.i + done / it.secs) / P.items.length * 100) + '%'; }
-  }
-  if (left <= 0) next();
-}
-const fmt = s => Math.floor(s / 60) + ':' + pad(s % 60);
-function next() {
-  if (P.phase === 'rest') return phase('count');
-  if (P.phase === 'count') return phase('work');
-  if (P.i < P.items.length - 1) { P.i++; return phase('rest'); }
-  finish(true);
-}
-function prev() {
-  if (P.phase === 'work' && (Date.now() - P.workStart) * SPEED > 3000) return phase('rest');
-  if (P.i > 0) P.i--;
-  phase('rest');
-}
-function togglePause() {
-  if (!P) return;
-  if (P.paused) { P.paused = false; P.end = Date.now() + P.left; if (S.set.voice) voice.resume(); const v = $('#pVid'); if (v) v.play().catch(() => {}); }
-  else { P.paused = true; P.left = Math.max(0, P.end - Date.now()); voice.pause(); const v = $('#pVid'); if (v) v.pause(); }
-  const el = $('#play'); if (el) el.classList.toggle('paused', P.paused);
-  const b = $('#pPlay'); if (b) { b.innerHTML = ICON[P.paused ? 'play' : 'pause']; b.setAttribute('aria-label', P.paused ? 'Play' : 'Pause'); }
-}
-function toggleSound() {
-  S.set.voice = !S.set.voice; saveAll();
-  if (!S.set.voice) voice.stop();
-  else if (P && P.phase === 'rest' && !P.paused) { const it = P.items[P.i]; voice.play(vOf(it.id, it.v).voice); }
-  const b = $('#pSnd'); if (b) { b.setAttribute('aria-pressed', S.set.voice); b.innerHTML = ICON[S.set.voice ? 'sound' : 'mute']; b.setAttribute('aria-label', S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'); }
-  const vt = $('#pVoice'); if (vt) vt.textContent = S.set.voice ? 'Coach reads the steps out loud' : 'Coach’s voice is off';
-}
-const ICON = {
-  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>',
-  sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
-  mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
-  prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5 9 12l10 7z"/></svg>',
-  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
-  fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-  fsx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
-};
-function drawPlay() {
-  const el = $('#play');
-  if (P.drawn !== P.i) { buildPlay(el); P.drawn = P.i; el.scrollTop = 0; }
-  updPlay(el);
-}
-function buildPlay(el) {
-  const it = P.items[P.i], m = MOVE[it.id], v = vOf(it.id, it.v), n = P.items.length;
-  const tips = [['Picture it', v.pic], ['Pro tip', v.tip], ['Level up', v.up]].filter(t => t[1]);
-  if (!tips.length) P.tab = 'steps';
-  P.segs = n > 1 && n <= 12 ? n : 1;
-  const cs = P.segs > 1 ? P.i : 0;
-  el.innerHTML = `<div class="play-top">
-      <button class="ib" id="pBack" aria-label="Back">${ICON.back}</button>
-      <span class="play-ctx">${esc(P.ctx)} · ${P.i + 1} of ${n}</span>
-      <button class="ib" id="pSnd" aria-pressed="${S.set.voice}" aria-label="${S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'}">${ICON[S.set.voice ? 'sound' : 'mute']}</button>
-      <button class="ib" id="pX" aria-label="Close the session">${ICON.close}</button></div>
-    <div class="pg"><div class="pg-mid">
-    <div class="mv-vid" id="pTap">
-      <video class="vid" id="pVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video>
-      <div class="mv-fade"><div class="chips">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span></div></div>
-      <div class="p-ready" id="pReady">Get ready · starts in <b id="pReadyC">${fmt(restSecs())}</b></div>
-      <span class="mv-paused" aria-hidden="true">${ICON.play}</span></div>
-    <div class="mv-ctrl">
-      <div class="mv-prog" id="pProg" style="--n:${P.segs}">${Array.from({ length: P.segs }, (_, i) => `<i class="${i < cs ? 'full' : ''}">${i === cs ? `<b id="pFill" style="width:${P.segs > 1 ? 0 : P.i / n * 100}%"></b>` : ''}</i>`).join('')}</div>
-      <div class="mv-btns">
-        <button class="rb" id="pPrev" aria-label="Previous move">${ICON.prev}</button>
-        <button class="rb main" id="pPlay" aria-label="Pause">${ICON.pause}</button>
-        <button class="rb" id="pSkip" aria-label="Skip ahead">${ICON.next}</button>
-        <span class="mv-time" id="pTime">Get ready</span>
-        <button class="spd" id="pSpd" aria-label="Video speed" aria-pressed="${P.speed !== 1}">${P.speed === 1 ? '1×' : '0.5×'}</button>
-        <button class="ib sm" id="pFs" data-fs aria-label="Full screen">${ICON.fs}</button></div></div></div>
-    <div class="play-body pg-ctl">
-      <div class="p-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
-        <div class="p-clock"><small id="pLbl">Starts in</small><div class="clock" id="pClock">${fmt(restSecs())}</div></div></div>
-      <p class="mv-done">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span><span id="pVoice">${S.set.voice ? 'Coach reads the steps out loud' : 'Coach’s voice is off'}</span></p>
-      <div id="pSlot"></div></div>
-    <div class="play-body pg-pts">
-      <div class="mv-tabs" role="tablist"><button role="tab" data-t="steps" aria-selected="${P.tab === 'steps'}">Steps</button>${tips.length ? `<button role="tab" data-t="tips" aria-selected="${P.tab === 'tips'}">Coach tips</button>` : ''}</div>
-      <div id="pSteps" ${P.tab === 'steps' ? '' : 'hidden'}><p class="mv-d">${esc(v.d || '')}</p><ol class="steps">${(v.s || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
-      <div id="pTips" ${P.tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div></div>
-      ${n > 1 ? `<div class="play-body pg-lst"><h2 class="sec-t">UP NEXT</h2><div class="list">${P.items.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
-        <button class="item${i === P.i ? ' now' : ''}" data-pq="${i}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(qv.c, 320)}">
-        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${q.secs} sec${i === P.i ? ' · <span class="lime">Now</span>' : i < P.i ? ' · done' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div></div>` : ''}
-    </div>`;
-  const vid = $('#pVid'); vid.playbackRate = P.speed;
-  const exitTap = () => { if (fsOn(el)) fsExit(el); else quitAsk(); };   // in full screen, X goes back to the normal player and keeps playing
-  $('#pX').onclick = exitTap; $('#pBack').onclick = exitTap; $('#pSnd').onclick = toggleSound;
-  $('#pPrev').onclick = prev; $('#pSkip').onclick = next; $('#pPlay').onclick = togglePause;
-  $('#pTap').onclick = e => { if (!e.target.closest('button')) togglePause(); };
-  $('#pSpd').onclick = () => { P.speed = P.speed === 1 ? .5 : 1; vid.playbackRate = P.speed; const b = $('#pSpd'); b.textContent = P.speed === 1 ? '1×' : '0.5×'; b.setAttribute('aria-pressed', P.speed !== 1); };
-  $('#pFs').onclick = () => fsToggle(el); fsSync(el);
-  el.querySelector('.mv-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; P.tab = b.dataset.t;
-    el.querySelectorAll('.mv-tabs [data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); $('#pSteps').hidden = P.tab !== 'steps'; $('#pTips').hidden = P.tab !== 'tips'; };
-  el.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { const i = +b.dataset.pq; if (i === P.i) return; P.i = i; phase('rest'); });
-}
-function updPlay(el) {
-  const it = P.items[P.i], ph = P.phase, c = $('#pClock'), vid = $('#pVid');
-  el.classList.remove('paused');
-  const pb = $('#pPlay'); pb.innerHTML = ICON.pause; pb.setAttribute('aria-label', 'Pause');
-  $('#pPrev').disabled = P.i === 0 && ph === 'rest';
-  $('#pLbl').textContent = ph === 'work' ? 'Time left' : 'Starts in';
-  c.classList.toggle('c321', ph === 'count');
-  c.textContent = ph === 'count' ? '3' : fmt(ph === 'rest' ? restSecs() : it.secs);
-  $('#pReady').hidden = ph === 'work';
-  $('#pReadyC').textContent = ph === 'count' ? '0:03' : fmt(restSecs());
-  $('#pTime').textContent = ph === 'work' ? '0:00 / ' + fmt(it.secs) : 'Get ready';
-  $('#pSlot').innerHTML = ph === 'rest' ? '<button class="btn main big" id="pStart">Start now</button>' : '';
-  const st = $('#pStart'); if (st) st.onclick = next;
-  if (ph === 'work') { try { vid.currentTime = 0; } catch (e) { /* not loaded yet */ } }
-  if (vid.paused) vid.play().catch(() => {});
-}
-function quitAsk() {
-  const was = P.paused; if (!was) togglePause();
-  sheet(`<h2>Stop this session?</h2><p class="sub">${P.worked.some(s => s >= 10) ? 'The moves you finished will still count.' : 'Nothing has been saved yet.'}</p>
-    <div class="row"><button class="btn main" id="qKeep">Keep going</button><button class="btn red" id="qStop">Stop</button></div>`);
-  $('#qKeep').onclick = () => { sheetClose(); if (!was) togglePause(); };
-  $('#qStop').onclick = () => { sheetClose(); finish(false); };
-}
-function closePlay() {
-  clearInterval(P.timer); voice.stop(); if (P.lock) P.lock.release().catch(() => {});
-  const el = $('#play'); if (el) { fsExit(el); el.remove(); } document.body.style.overflow = '';
-}
-function finish(full) {
-  const sess = P; closePlay(); P = null;
-  const done = sess.items.map((it, i) => ({ ...it, worked: sess.worked[i] })).filter(x => x.worked >= 10);
+function finish(sess, full, worked) {
+  P = null;
+  const done = sess.items.map((it, i) => ({ ...it, worked: worked[i] || 0 })).filter(x => x.worked >= 10);
   if (!done.length) { route(); return; }
   const res = record(sess, done, full);
   doneView(sess, done, full, res);
@@ -1005,4 +853,4 @@ boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // for tests
-window.__ffs = { S, route, record: (...a) => record(...a), get P() { return P; } };
+window.__ffs = { S, route, record: (...a) => record(...a), get P() { return playerState(); } };
