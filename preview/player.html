@@ -43,7 +43,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* the giant timer */
 .timer{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 92px);z-index:4;pointer-events:none;opacity:0;transform:translateY(-12px);transition:opacity .4s var(--ease),transform .4s var(--ease)}
 .timer.on{opacity:1;transform:none}
-.tnum{display:block;font-size:min(64vw,300px);font-variant-numeric:tabular-nums;text-shadow:0 6px 40px rgba(0,0,0,.45);transition:color .2s}
+.tnum{display:block;font-size:min(40vw,190px);font-variant-numeric:tabular-nums;text-shadow:0 6px 40px rgba(0,0,0,.45);transition:color .2s}
 .tbar{height:10px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:6px}
 .tbar i{display:block;height:100%;width:100%;background:var(--l);transform-origin:left;transition:transform .25s linear}
 .tlab{margin-top:10px;color:#e5e5e5}
@@ -83,7 +83,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* rest */
 .rest{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;pointer-events:none;transition:opacity .45s var(--ease)}
 .rest.on{opacity:1;pointer-events:auto}
-.rest .rn{font-size:min(90vw,380px);font-variant-numeric:tabular-nums}
+.rest .rn{font-size:min(48vw,220px);font-variant-numeric:tabular-nums}
 .rest .lab{color:var(--l);font-size:15px}
 .done{position:absolute;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none}
 .done div{display:flex;flex-direction:column;align-items:center;gap:6px;animation:pop 1.3s var(--ease) both}
@@ -125,7 +125,7 @@ body.starting .hud,body.starting .strip{opacity:0}
   .hrow .sp,.hrow .cb{display:none}
   .xw{position:absolute;right:28px;top:28px;z-index:9;display:flex!important;gap:8px}
   .timer{left:auto;right:max(24px,calc(50% - 50vh * .75 - 340px));top:auto;bottom:40px;width:320px;text-align:right}
-  .timer .tnum{font-size:220px;transform-origin:right 70%}
+  .timer .tnum{font-size:150px;transform-origin:right 70%}
   .strip{left:max(24px,calc(50% - 50vh * .75 - 340px));right:auto;width:320px;bottom:40px;padding:0}
   .cap{left:auto;right:max(24px,calc(50% - 50vh * .75 - 360px));top:auto;bottom:40px;width:340px}
   .shadeT,.shadeB{display:none}
@@ -153,7 +153,7 @@ body.starting .hud,body.starting .strip{opacity:0}
   <div class="cap" id="cap"><span class="lab" id="capN">Step 1 of 4</span><p id="capT"></p><div class="dots" id="dots"></div>
     <div class="watch"><span class="lab">Watch the coach</span><button class="pill g" id="skip" style="height:40px;padding:0 18px;pointer-events:auto">Start now</button></div></div>
 
-  <div class="timer" id="timer"><span class="bb tnum" id="tnum">30</span><div class="tbar"><i id="tbar"></i></div><div class="lab tlab">Seconds left</div></div>
+  <div class="timer" id="timer"><span class="bb tnum" id="tnum">30</span></div>
 
   <div class="strip" id="strip"><span class="lvl" id="lvl"></span><div class="bb nm" id="nm"></div><div class="nxt" id="nxt"></div></div>
 
@@ -280,7 +280,7 @@ function loop(t) {
     S.left -= dt;
     if (S.phase === 'coach') { stepAt(); if (S.left <= 0 && (!soundOn || aud.paused || aud.ended || !aud.duration)) countdown(); }
     else if (S.phase === 'work') {
-      const s = Math.ceil(S.left); $('tnum').textContent = mmss(S.left); $('tbar').style.transform = `scaleX(${Math.max(0, S.left / S.total)})`;
+      const s = Math.ceil(S.left); $('tnum').textContent = mmss(S.left);
       seg.children[S.i].style.setProperty('--p', 1 - S.left / S.total);
       if (s <= 3 && s > 0 && s !== S.lastS) { S.lastS = s; $('timer').classList.add('last'); beep(880, .1); vib(40); }
       if (S.left <= 0) { S.lastS = 0; moveDone(); }
