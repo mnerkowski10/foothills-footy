@@ -357,7 +357,6 @@ const BICON = {   // simple lime outline icons, in place of emoji
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
 };
 const badgeTile = (b, got) => `<div class="badge ${got ? 'got' : ''}"><span class="bi">${SVG(BICON[b.icon] || BICON.award)}</span>${esc(b.name)}</div>`;
-const weekDays = p => { const mon = monday(), t = dayKey(); return Array.from({ length: 7 }, (_, i) => { const d = dayAdd(mon, i); return { d, on: p.recent.some(r => r.day === d), t: d === t }; }); };
 const thisWeek = p => { const mon = monday(); return p.recent.filter(r => r.day >= mon).length; };
 function trainNow(p) {   // the big button: the next 4-week plan session, or a coach playlist once the plan is done
   const w = planWeek(p);
@@ -379,8 +378,17 @@ function leftOff(p) {   // the last playlist or plan session they ran, ready to 
     cover: cover(it[0]), aria: w ? 'week ' + w.n + ' of the plan, ' + w.title : tr.sess.name, sess: tr.sess };
 }
 
+function actRow(r) {   // one line of My activity: what they did, when, how long
+  const p = cur(), first = r.kind === 'plan' ? (PLAN[+String(r.ref).slice(1) - 1] || {}).items : r.kind === 'fav' ? (FAVS.find(f => f.id === r.ref) || {}).items
+    : r.kind === 'mine' ? (p.playlists.find(pl => pl.id === r.ref) || {}).items : [{ id: String(r.ref).split(':')[0], v: +String(r.ref).split(':')[1] || 0 }];
+  const it = first && first[0] && MOVE[first[0].id] ? first[0] : null;
+  const when = r.day === dayKey() ? 'Today' : r.day === dayAdd(dayKey(), -1) ? 'Yesterday' : ymd(r.day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return `<div class="act-r"><span class="act-im"${it ? ` style="background-image:url('${posterUrl(vOf(it.id, it.v).c, 320)}')"` : ''}></span>
+    <span class="act-tx"><b>${esc(r.name)}</b><small>${when} · ${r.n} move${r.n === 1 ? '' : 's'} · ${mins(r.secs) || '<1'} min</small></span>${r.full ? `<span class="act-ok">${SVG(BICON.check)}</span>` : ''}</div>`;
+}
+
 function home() {
-  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), sk = streakNow(p), lo = leftOff(p);
+  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), sk = streakNow(p), lo = leftOff(p);
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   V(`<section class="hb">
     <div class="hb-band">${COURT}<p class="hb-d">${today}</p><h1 class="h hb-hi">HI, ${esc(p.name.toUpperCase())}.</h1><p class="hb-s">Ready to train?</p></div>
@@ -391,10 +399,8 @@ function home() {
         <span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></span></button>
       <div class="tk-cut" aria-hidden="true"></div>
       <button class="btn main big tk-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}<span>Practice it</span></button></div>
-    ${sk >= 2 ? `<div class="wk sk card"><span class="sk-i">${SVG(BICON.flame)}</span><span class="sk-tx"><b>${sk}-day streak</b><small>${wk} session${wk === 1 ? '' : 's'} this week</small></span>
-      <span class="sk-d" aria-hidden="true">${weekDays(p).map(d => `<i class="${d.on ? 'on' : ''}"></i>`).join('')}</span></div>`
-    : `<div class="wk"><div class="wk-h"><span>This week</span><span><b>${wk}</b> session${wk === 1 ? '' : 's'}</span></div>
-      <div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}">${'MTWTFSS'[i]}<i>${d.on ? SVG(BICON.check) : ''}</i></span>`).join('')}</div></div>`}
+    <div class="act"><div class="act-h"><h2>My activity</h2>${sk >= 2 ? `<span class="act-sk">${SVG(BICON.flame)}${sk}-day streak</span>` : ''}</div>
+      ${p.recent.length ? `<div class="act-l">${p.recent.slice(0, 3).map(actRow).join('')}</div>` : '<p class="act-e">No sessions yet. Start one and it shows up here.</p>'}</div>
     <button class="lo" id="hTrain" aria-label="${esc(lo.k)}: ${esc(lo.aria)}. Start">
       <span class="lo-im" style="background-image:url('${lo.cover}')"></span>
       <span class="lo-tx"><small>${esc(lo.k)}</small><b>${esc(lo.name)}</b><span>${esc(lo.sub)}</span></span>

@@ -128,14 +128,14 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     add_player(page, "Leo")
     page.wait_for_selector("#hSow")
     assert "HI, LEO." in page.inner_text(".hb-hi")
-    assert "0 SESSIONS" in page.inner_text(".wk").upper()
+    assert "No sessions yet" in page.inner_text(".act")
     page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "0"
     page.click("#whoBtn")
     page.click("text=Sam")
     page.click("#tabs .tab-home")
     assert "HI, SAM." in page.inner_text(".hb-hi")
-    assert "1 SESSION" in page.inner_text(".wk").upper()
+    assert page.locator(".act-r").count() == 1 and "First Touches" in page.inner_text(".act")
     page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "1"     # day streak
 
@@ -303,7 +303,8 @@ def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_
     page.wait_for_selector("#hSow")
     assert "HI, SAM." in page.inner_text(".hb-hi") and page.locator(".hb-band svg.court").count() == 1
     assert page.locator(".hero, #hStart, .stats, #hNew, .pl-row, #hPick").count() == 0   # stats and playlists live on other tabs
-    assert page.locator(".wk-d span").count() == 7 and page.locator(".sk").count() == 0   # no streak yet: the day circles
+    assert "MY ACTIVITY" in page.inner_text(".act h2").upper() and "No sessions yet" in page.inner_text(".act")
+    assert page.locator(".wk, .wk-d, .act-sk").count() == 0              # no week circles or session count; no streak yet
     sow = page.inner_text(".sow")
     assert "SKILL OF THE WEEK" in sow.upper() and "0 of 3 times this week" in sow
     name = page.inner_text("#hSow b")
@@ -322,7 +323,7 @@ def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_
     page.wait_for_selector("#hSow")
     assert "1 of 3 times this week" in page.inner_text(".sow") and page.locator(".tk .pips .on").count() == 1
     assert page.inner_text("#hSow b") == name
-    assert page.locator(".wk-d .on").count() == 1 and "1 SESSION" in page.inner_text(".wk").upper()
+    assert page.locator(".act-r").count() == 1 and name.lower() in page.inner_text(".act-r").lower() and "Today" in page.inner_text(".act-r")
     page.click("#hTrain")
     page.wait_for_selector("#play")
     assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
@@ -342,16 +343,20 @@ def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_
     assert not page.errors
 
 
-def test_a_streak_takes_the_place_of_the_day_circles(open_app, fb):
+def test_my_activity_shows_the_latest_sessions_and_a_streak(open_app, fb):
     page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     page.wait_for_selector("#hSow")
     page.evaluate("""() => { const ps = JSON.parse(localStorage.ffsPlayers), p = ps[0], d = new Date(), k = x => x.toISOString().slice(0, 10);
-      p.stats.streak = 3; p.stats.lastDay = k(new Date(d.getTime() - d.getTimezoneOffset() * 6e4)); localStorage.ffsPlayers = JSON.stringify(ps); }""")
+      const t = k(new Date(d.getTime() - d.getTimezoneOffset() * 6e4)), r = (name, kind, ref) => ({ at: Date.now(), day: t, kind, ref, name, n: 8, secs: 480, full: true });
+      p.recent = [r('Week 2: Sole control', 'plan', 'w2'), r('10-Minute Starter', 'fav', 'starter'), r('V-Pull Back', 'move', 'v-pull:0'), r('First Touches', 'fav', 'first-touches')];
+      p.stats.streak = 3; p.stats.lastDay = t; localStorage.ffsPlayers = JSON.stringify(ps); }""")
     page.reload()
     page.wait_for_selector("#hSow")
-    assert page.locator(".sk").count() == 1 and page.locator(".wk-d").count() == 0
-    assert "3-day streak" in page.inner_text(".sk") and page.locator(".sk-d i").count() == 7
+    rows = page.locator(".act-r")
+    assert rows.count() == 3 and "Week 2: Sole control" in rows.nth(0).inner_text()   # newest first, three at most
+    assert "Today · 8 moves · 8 min" in rows.nth(0).inner_text() and "First Touches" not in page.inner_text(".act")
+    assert "3-day streak" in page.inner_text(".act-sk")
     assert not page.errors
 
 

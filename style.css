@@ -403,27 +403,23 @@ svg .fl { fill: currentColor; stroke: none; }
 .tk-cut::before { left: -25px; } .tk-cut::after { right: -25px; }
 .btn.tk-go { display: flex; width: calc(100% - 32px); margin: 14px 16px 16px; }
 .tk-go svg, .lo-go svg { width: 18px; height: 18px; fill: currentColor; }
-.wk { margin: 0 0 16px; }
-.wk-h { display: flex; justify-content: space-between; margin: 0 2px 10px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
-.wk-h b { color: var(--txt); }
-.wk-d { display: flex; justify-content: space-between; }
-.wk-d span { display: grid; justify-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--mut); }
-.wk-d i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed var(--line2); }
-.wk-d .on i { background: var(--lime); border: 0; }
-.wk-d .t i { border: 2px solid var(--txt); }
-.wk-d .on.t i { border: 0; }
-.wk-d svg { width: 16px; height: 16px; fill: none; stroke: #0a0a0a; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-.wk-d .t { color: var(--txt); }
-.sk { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
-.sk-i svg { width: 28px; height: 28px; fill: none; stroke: var(--lime); stroke-width: 1.8; stroke-linejoin: round; display: block; }
-html[data-theme="light"] .sk-i { width: 42px; height: 42px; border-radius: 50%; background: #0a0a0a; display: grid; place-items: center; }
-html[data-theme="light"] .sk-i svg { width: 24px; height: 24px; }
-.sk-tx { flex: 1; min-width: 0; }
-.sk-tx b { display: block; font-size: 15px; }
-.sk-tx small { display: block; font-size: 12.5px; color: var(--mut); margin-top: 2px; }
-.sk-d { display: flex; gap: 4px; }
-.sk-d i { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
-.sk-d i.on { background: var(--lime); }
+.act { margin: 0 0 16px; }
+.act-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
+.act-h h2 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 24px; color: var(--txt); }
+.act-sk { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 7px; border-radius: 99px; background: #0a0a0a; color: #f5f5f5; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.act-sk svg { width: 16px; height: 16px; fill: none; stroke: var(--lime); stroke-width: 2; stroke-linejoin: round; }
+html:not([data-theme="light"]) .act-sk { background: var(--card); border: 1px solid var(--line); }
+.act-l { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.act-r { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.act-r + .act-r { border-top: 1px solid var(--line); }
+.act-im { flex: none; width: 40px; height: 40px; border-radius: 9px; background: var(--ph) center 30% / cover no-repeat; }
+.act-tx { flex: 1; min-width: 0; }
+.act-tx b, .act-tx small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-tx b { font-size: 14px; }
+.act-tx small { font-size: 12px; color: var(--mut); margin-top: 1px; }
+.act-ok { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--lime); display: grid; place-items: center; }
+.act-ok svg { width: 14px; height: 14px; fill: none; stroke: #0a0a0a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.act-e { margin: 0; padding: 14px; border-radius: 16px; border: 1.5px dashed var(--line2); color: var(--mut); font-size: 13.5px; }
 .lo { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; text-align: left; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .lo-im { flex: none; width: 56px; height: 56px; border-radius: 10px; background: var(--ph) center 30% / cover no-repeat; }
 .lo-tx { flex: 1; min-width: 0; }
