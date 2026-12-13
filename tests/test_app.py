@@ -259,7 +259,7 @@ def test_player_is_the_sites_player(open_app, fb):
     name = page.locator("#play .pname").bounding_box()
     assert vh - 40 < name["y"] + name["height"] <= vh, name
     assert page.locator("#play .hearb, #play .vtag").count() == 0
-    assert page.inner_text("#pTime").strip() == ""
+    assert "Coach is talking" not in page.inner_text("#play")
     assert page.evaluate("getComputedStyle(document.querySelector('#play')).backgroundColor") == "rgb(10, 10, 10)"
     assert page.evaluate("document.querySelector('#ffslx').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
     shot(page, "player-coach")
