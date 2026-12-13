@@ -336,14 +336,14 @@ const weekDays = p => { const mon = monday(), t = dayKey(); return Array.from({ 
 const thisWeek = p => { const mon = monday(); return p.recent.filter(r => r.day >= mon).length; };
 function trainNow(p) {   // the big button: the next 4-week plan session, or a coach playlist once the plan is done
   const w = planWeek(p);
-  if (w) return { label: 'Train now · Week ' + w.n, sess: { kind: 'plan', ref: 'w' + w.n, name: 'Week ' + w.n + ': ' + w.title, items: w.items } };
+  if (w) return { week: w.n, sess: { kind: 'plan', ref: 'w' + w.n, name: 'Week ' + w.n + ': ' + w.title, items: w.items } };
   const f = FAVS[0];
-  return { label: 'Train now', sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } };
+  return { week: 0, sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } };
 }
 
 function home() {
   const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), tr = trainNow(p);
-  V(`<section class="hm">
+  V(`<section class="hm">${COURT}
     <p class="hm-hi">Hi, ${esc(p.name)}</p>
     <h1 class="h hm-h">READY TO <span class="lime">TRAIN?</span></h1>
     <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}. Open the move">
@@ -352,8 +352,8 @@ function home() {
       <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
     <div class="wk"><div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}"><i></i>${'MTWTFSS'[i]}</span>`).join('')}</div>
       <p><b>${wk}</b> session${wk === 1 ? '' : 's'} this week</p></div>
-    <button class="btn main big" id="hTrain">${ICON.play}${esc(tr.label)}</button>
-    <button class="lnk pick" id="hPick">Or pick a playlist ›</button>
+    <div class="hm-go"><button class="btn main big" id="hTrain">${ICON.play}<span><b>Train now</b>${tr.week ? `<small>Week ${tr.week}</small>` : ''}</span></button>
+      <button class="btn big" id="hPick">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}<span><b>Pick a playlist</b></span></button></div>
   </section>`);
   const sowQ = SKILL_WEEKS.map(([id, v]) => ({ id, v }));
   $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
@@ -653,6 +653,21 @@ function renamePlaylist(pl) {
   };
 }
 
+function previewMove(id, isPicked, pick) {   // watch a move's clip in a sheet, then tick it from there
+  const m = MOVE[id]; let vi = 0;
+  const draw = () => {
+    const v = m.v[vi];
+    sheet(`<div class="pv-vid"><video class="vid" id="pvVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video></div>
+      <h2>${esc(m.name.toUpperCase())}</h2>
+      ${m.v.length > 1 ? `<div class="chips" id="pvLv">${m.v.map((x, i) => `<button data-i="${i}" aria-pressed="${i === vi}">${esc(x.l)}</button>`).join('')}</div>` : `<p>${lvlTag(v.l)}</p>`}
+      <p class="sub">${esc(v.d || '')}</p>
+      <div class="row"><button class="btn" id="pvX">Close</button><button class="btn main" id="pvAdd" ${isPicked() ? 'disabled' : ''}>${isPicked() ? 'Ticked' : 'Tick this move'}</button></div>`);
+    const lv = $('#pvLv'); if (lv) lv.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { vi = +b.dataset.i; draw(); } };
+    $('#pvX').onclick = sheetClose;
+    $('#pvAdd').onclick = () => { pick(); sheetClose(); };
+  };
+  draw();
+}
 function addMovesView(have, onAdd, onClose) {   // tick moves from the library, then add them
   const room = PL_MOVES - have, picked = [];
   let sec = 'all';
@@ -661,9 +676,10 @@ function addMovesView(have, onAdd, onClose) {   // tick moves from the library, 
     const ms = MOVES.filter(m => sec === 'all' || m.sec === sec);
     V(`<div class="pl-head"><button class="ib" id="amX" aria-label="Close">${ICON.close}</button><h1 class="h" style="margin:0;flex:1">ADD MOVES</h1></div>
       <div class="chips" id="amF">${[['all', 'All'], ...SECTIONS.map(s => [s.id, s.name])].map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === sec}">${esc(l)}</button>`).join('')}</div>
-      <div class="list am-list">${ms.map(m => `<label class="item am-it"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
-        <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}</small></span>
-        <input type="checkbox" class="am-ck" data-id="${m.id}" ${picked.includes(m.id) ? 'checked' : ''}></label>`).join('')}</div>
+      <p class="sub am-tip">Tap a picture to watch the move.</p>
+      <div class="list am-list">${ms.map(m => `<div class="item am-it"><button class="am-pv" data-pv="${m.id}" aria-label="Watch ${esc(m.name)}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}"><i>${ICON.play}</i></button>
+        <label class="am-lb"><span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}</small></span>
+        <input type="checkbox" class="am-ck" data-id="${m.id}" ${picked.includes(m.id) ? 'checked' : ''}></label></div>`).join('')}</div>
       <div class="am-bar"><p class="note" id="amNote"></p><button class="btn main big" id="amGo"></button></div>`);
     const sync = () => { const n = picked.length, b = $('#amGo'); b.disabled = !n; b.textContent = n ? `Add ${n} move${n === 1 ? '' : 's'}` : 'Tick the moves you want';
       $('#amNote').textContent = n >= room ? `That’s the most a playlist can hold (${PL_MOVES}).` : ''; };
@@ -674,6 +690,8 @@ function addMovesView(have, onAdd, onClose) {   // tick moves from the library, 
       else picked.splice(picked.indexOf(c.dataset.id), 1);
       sync();
     };
+    $('#view').querySelectorAll('[data-pv]').forEach(b => b.onclick = () => previewMove(b.dataset.pv, () => picked.includes(b.dataset.pv), () => {
+      const c = $(`.am-ck[data-id="${b.dataset.pv}"]`); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); } }));
     $('#amX').onclick = () => { $('#tabs').hidden = false; onClose(); };
     $('#amGo').onclick = () => { $('#tabs').hidden = false; onAdd(picked.map(id => ({ id, v: 0, secs: 60 }))); };
     sync();

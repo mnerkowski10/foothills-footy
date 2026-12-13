@@ -288,7 +288,10 @@ def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
     sow = page.inner_text(".sow")
     assert "SKILL OF THE WEEK" in sow.upper() and "0 of 3 times this week" in sow
     name = page.inner_text("#hSow b")
-    assert "Train now · Week 1" in page.inner_text("#hTrain")
+    assert "Train now" in page.inner_text("#hTrain") and "Week 1" in page.inner_text("#hTrain")
+    assert page.locator(".hm svg.court").count() == 1                     # court lines behind the top of home
+    t, k = page.locator("#hTrain").bounding_box(), page.locator("#hPick").bounding_box()
+    assert abs(t["y"] - k["y"]) < 2 and t["x"] < k["x"]                   # Train now and Pick a playlist side by side
     page.click("#hGo")
     run_session(page)
     page.wait_for_selector(".done")
@@ -404,7 +407,19 @@ def test_player_makes_and_edits_their_own_playlist(open_app, fb):
     page.click("#amF [data-f=warm]")
     assert page.locator(".am-ck").count() == 5
     page.check(".am-ck[data-id=toe-taps]")
-    page.check(".am-ck[data-id=warm-pull-back]")
+    # watch a move before ticking it: the picture opens its clip
+    page.click("[data-pv=warm-pull-back]")
+    assert page.locator("#pvVid").count() == 1
+    assert page.is_disabled("#pvAdd") and page.inner_text("#pvAdd") == "Ticked"   # already ticked
+    page.click("#pvX")
+    page.wait_for_selector("#sheet", state="hidden")
+    page.click("#amF [data-f=skill]")
+    page.click("[data-pv=pull-push]")
+    page.wait_for_selector("#pvVid")
+    page.click("#pvAdd")                                                 # ticks it from the preview
+    page.wait_for_selector("#sheet", state="hidden")
+    assert page.is_checked(".am-ck[data-id=pull-push]")
+    page.uncheck(".am-ck[data-id=pull-push]")
     page.click("#amF [data-f=skill]")
     page.check(".am-ck[data-id=pull-push]")
     assert page.inner_text("#amGo") == "Add 3 moves"
