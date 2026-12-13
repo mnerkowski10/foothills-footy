@@ -17,9 +17,10 @@ def create_account(page, email="mom@example.com", pw="secret1"):
 
 
 def start_week(page, n=1):
-    """Start a 4-week plan session from the Plan tab (the home page leads with the skill of the week)."""
-    page.click("[data-tab=plan]")
-    page.click(f"[data-go='{n}']")
+    """Start a 4-week plan session from the Train tab (the home page leads with the skill of the week)."""
+    page.click("[data-tab=train]")
+    page.click(f"[data-wk='{n}']")
+    page.click("#lGo")
 
 
 def skip_rest(page):
@@ -89,8 +90,9 @@ def test_second_phone_signs_in_and_sees_players(open_app, fb):
     create_account(a)
     a.wait_for_selector("#pnN")
     add_player(a, "Sam")
-    a.click("[data-tab=plan]")
-    a.click("[data-go='2']")
+    a.click("[data-tab=train]")
+    a.click("[data-wk='2']")
+    a.click("#lGo")
     run_session(a)
     a.wait_for_selector(".done")
     a.wait_for_timeout(300)
@@ -116,7 +118,7 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     create_account(page)
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
-    page.click("[data-tab=moves]")                                       # coach playlists sit on Moves
+    page.click("[data-tab=train]")                                       # coach playlists sit on Train
     page.click("[data-fav=first-touches]")
     page.click("#lGo")
     run_session(page)
@@ -160,7 +162,7 @@ def test_quit_early_keeps_finished_moves_but_not_plan_credit(open_app, fb):
 def test_move_library_detail_and_levels(open_app, fb):
     page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
-    page.click("[data-tab=moves]")
+    page.click("[data-tab=skills]")
     assert page.locator("[data-mv]").count() == 22
     page.click("[data-mv=pull-back]")
     assert "PULL-BACK" in page.inner_text(".h")
@@ -226,10 +228,10 @@ def test_footer_has_outline_icons_white_labels_and_logo_in_the_middle(open_app, 
     assert tabs.count() == 5
     assert tabs.nth(2).get_attribute("data-tab") == "home" and "ffc-logo-341c823e.svg" in tabs.nth(2).inner_html()
     assert page.locator("#tabs svg.ti").count() == 4                      # line icons, no emoji
-    assert page.eval_on_selector("#tabs button[data-tab=plan]", "b => getComputedStyle(b).color") == "rgb(255, 255, 255)"   # white labels
+    assert page.eval_on_selector("#tabs button[data-tab=train]", "b => getComputedStyle(b).color") == "rgb(255, 255, 255)"   # white labels
     # nothing covers the top of the logo (the fade above the footer sits behind it)
     assert page.evaluate("(() => { const r = document.querySelector('#tabs .tab-home img').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 4); return e && e.closest('.tab-home') !== null; })()")
-    page.click("[data-tab=moves]")
+    page.click("[data-tab=skills]")
     assert page.locator("[data-mv]").count() == 22
     page.click("#tabs .tab-home")
     page.wait_for_selector("#hSow")
@@ -305,10 +307,11 @@ def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
     sow = page.inner_text(".sow")
     assert "SKILL OF THE WEEK" in sow.upper() and "0 of 3 times this week" in sow
     name = page.inner_text("#hSow b")
-    assert "Train now" in page.inner_text("#hTrain") and "Week 1" in page.inner_text("#hTrain")
+    assert page.inner_text("#hTrain") == "Train now" and page.inner_text("#hPick") == "Playlists"
+    assert "week 1" in page.get_attribute("#hTrain", "aria-label")
     assert page.locator(".hm svg.court").count() == 1                     # court lines behind the top of home
     t, k = page.locator("#hTrain").bounding_box(), page.locator("#hPick").bounding_box()
-    assert abs(t["y"] - k["y"]) < 2 and t["x"] < k["x"]                   # Train now and Pick a playlist side by side
+    assert abs(t["y"] - k["y"]) < 2 and t["x"] < k["x"]                   # Train now and Playlists side by side
     page.click("#hGo")
     run_session(page)
     page.wait_for_selector(".done")
@@ -325,6 +328,7 @@ def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
     page.wait_for_selector("#hPick")
     page.click("#hPick")
     assert "MY PLAYLISTS" in page.inner_text("#view") and page.locator("#hNew").count() == 1
+    assert page.get_attribute("[data-tab=train]", "aria-current") == "page"
     shot(page, "home-calm")
 
 
@@ -355,7 +359,7 @@ def test_no_emoji_anywhere(open_app, fb):
     page = open_app(fb, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     emoji = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\uFE0F]")
-    for tab in ("home", "plan", "moves", "progress", "settings"):
+    for tab in ("home", "train", "skills", "progress", "settings"):
         page.click(f"[data-tab={tab}]") if tab != "home" else page.click("#tabs .tab-home")
         assert not emoji.search(page.inner_text("#view")), tab
     page.click("[data-tab=progress]")
@@ -372,7 +376,7 @@ def test_no_emoji_anywhere(open_app, fb):
 def test_move_page_h1_layout(open_app, fb):
     page = open_app(fb, w=390, h=844, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
-    page.click("[data-tab=moves]")
+    page.click("[data-tab=skills]")
     page.click("[data-mv=v-pull]")
     page.wait_for_selector("#mVid")
     assert page.locator("#tabs").is_hidden()                              # no footer on the move page
@@ -410,10 +414,10 @@ def test_player_makes_and_edits_their_own_playlist(open_app, fb):
     create_account(page)
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
-    page.click("[data-tab=moves]")                                       # my playlists sit at the top of Moves
+    page.click("[data-tab=train]")                                       # my playlists sit on Train
     page.wait_for_selector("#hNew")
     assert "MY PLAYLISTS" in page.inner_text("#view")
-    assert page.locator("[data-my], #hNew").first.bounding_box()["y"] < page.locator("[data-mv]").first.bounding_box()["y"]
+    assert page.locator("[data-my], #hNew").first.bounding_box()["y"] < page.locator("[data-fav]").first.bounding_box()["y"]
     # new playlist: name it, then tick moves from the library
     page.click("#hNew")
     assert page.input_value("#plN") == "Sam’s playlist"
@@ -511,7 +515,7 @@ def test_plus_on_every_move_adds_it_to_a_playlist(open_app, fb):
     assert 'class="field"' in html                                        # court lines on the loading screen
     assert "ffc-logo-341c823e.svg" in page.get_attribute(".top-logo", "src")   # the site's logo up top
     add_player(page, "Sam")
-    page.click("[data-tab=moves]")
+    page.click("[data-tab=skills]")
     assert page.locator("[data-add]").count() == page.locator("[data-mv]").count() == 22
     # no playlists yet: the + starts one with this move
     page.click("[data-add=croqueta]")
@@ -545,7 +549,7 @@ def test_gate_has_court_lines(open_app, fb):
 def test_full_screen_on_a_computer_has_three_columns(open_app, fb):
     page = open_app(fb, w=1280, h=800, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
-    page.click("[data-tab=moves]")
+    page.click("[data-tab=skills]")
     page.click("[data-mv=v-pull]")
     page.wait_for_selector("#mVid")
     page.click("#mFs")
@@ -564,3 +568,65 @@ def test_full_screen_on_a_computer_has_three_columns(open_app, fb):
     vid, pts, lst = (page.locator(c).bounding_box() for c in ("#pVid", "#play .ppts", "#play .plst"))
     assert vid["x"] < pts["x"] < lst["x"]                                # the site's computer layout: video | steps | playlist
     shot(page, "player-full-screen-desktop")
+
+
+ONE_LINE = """(() => {   // buttons whose label wraps onto a second line, or doesn't fit
+  const bad = [];
+  document.querySelectorAll('.btn, .chips button, .seg button, .tabs button, .lnk, .back, .pl-add, #ffslx button').forEach(b => {
+    const r = b.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(n);
+      if (new Set([...rg.getClientRects()].filter(c => c.width > 1).map(c => Math.round(c.top))).size > 1) bad.push(n.textContent.trim()); }
+    if (b.scrollWidth > b.clientWidth + 1) bad.push('too wide: ' + b.textContent.trim());
+  });
+  return bad;
+})()"""
+
+
+def test_tabs_are_train_skills_progress_settings(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    assert page.locator("#tabs button").evaluate_all("bs => bs.map(b => b.dataset.tab)") == ["train", "skills", "home", "progress", "settings"]
+    assert page.locator("#tabs button").all_inner_texts()[:2] == ["Train", "Skills"]
+    page.click("[data-tab=train]")                                        # the plan, my playlists and Coach's playlists
+    view = page.inner_text("#view")
+    assert "4-WEEK PLAN" in view and "MY PLAYLISTS" in view and "COACH PLAYLISTS" in view and page.locator("[data-mv]").count() == 0
+    assert page.locator("[data-wk]").count() == 4 and "Up next" in page.inner_text("[data-wk='1']")
+    page.click("[data-wk='1']")
+    assert "FIRST TOUCHES" in page.inner_text(".h") and page.locator("#lGo").is_visible()
+    page.click("#lBack")
+    page.wait_for_selector("[data-wk]")
+    page.click("[data-tab=skills]")                                       # the move library
+    assert "SKILL LIBRARY" in page.inner_text("#view") and page.locator("[data-mv]").count() == 22
+    assert page.locator("[data-wk], [data-fav], #hNew").count() == 0
+    assert not page.errors
+
+
+def test_button_text_stays_on_one_line_on_a_small_phone(open_app, fb):
+    page = open_app(fb, w=360, h=740, speed=60)
+    page.wait_for_selector("#gMake")
+    assert page.evaluate(ONE_LINE) == [], "gate"
+    page.click("#gMake")
+    assert page.evaluate(ONE_LINE) == [], "create account"
+    page = open_app(fb, w=360, h=740, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.wait_for_selector("#hSow")
+    assert page.evaluate(ONE_LINE) == [], "home"
+    for tab in ("train", "skills", "progress", "settings"):
+        page.click(f"[data-tab={tab}]")
+        assert page.evaluate(ONE_LINE) == [], tab
+    page.click("[data-tab=train]")
+    page.click("[data-fav=first-touches]")
+    assert page.evaluate(ONE_LINE) == [], "coach playlist"
+    page.click("[data-mv]")
+    page.wait_for_selector("#mVid")
+    assert page.evaluate(ONE_LINE) == [], "move page"
+    page.click("#mBack")
+    page.click("#lGo")
+    page.wait_for_selector("#play")
+    assert page.evaluate(ONE_LINE) == [], "player"
+    run_session(page)
+    page.wait_for_selector(".done")
+    assert page.evaluate(ONE_LINE) == [], "done"
+    shot(page, "one-line-done")
+    assert not page.errors

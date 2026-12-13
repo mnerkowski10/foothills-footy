@@ -304,7 +304,7 @@ function route() {
   if (!S.players.length) return firstPlayer();
   if (!cur()) { S.cur = S.players[0].id; saveAll(); }
   chrome(true);
-  ({ home, plan: planView, moves: movesView, progress: progressView, settings: settingsView }[TAB] || home)();
+  ({ home, train: trainView, skills: skillsView, progress: progressView, settings: settingsView }[TAB] || home)();
 }
 
 const FIELD = `<svg class="field" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g transform="rotate(-24 290 64)"><rect x="107" y="-300" width="366" height="660" rx="6"/><path d="M107 64H473"/><circle cx="290" cy="64" r="62"/><circle class="spot" cx="290" cy="64" r="4"/><path d="M190 360v-40a100 100 0 0 1 200 0v40"/></g></svg>`;   // a full court, tilted, behind the opening screens
@@ -377,14 +377,14 @@ function home() {
       <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
     <div class="wk"><div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}"><i></i>${'MTWTFSS'[i]}</span>`).join('')}</div>
       <p><b>${wk}</b> session${wk === 1 ? '' : 's'} this week</p></div>
-    <div class="hm-go"><button class="btn main big" id="hTrain">${ICON.play}<span><b>Train now</b>${tr.week ? `<small>Week ${tr.week}</small>` : ''}</span></button>
-      <button class="btn big" id="hPick">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}<span><b>Pick a playlist</b></span></button></div>
+    <div class="hm-go"><button class="btn main big" id="hTrain" aria-label="Train now${tr.week ? ': week ' + tr.week + ' of the plan' : ''}">${ICON.play}<span>Train now</span></button>
+      <button class="btn big" id="hPick">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}<span>Playlists</span></button></div>
   </section>`);
   const sowQ = SKILL_WEEKS.map(([id, v]) => ({ id, v }));
   $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
   $('#hGo').onclick = () => startSession({ kind: 'move', ref: s.id + ':' + s.v, name: m.name, items: [{ id: s.id, v: s.v, secs: 60 }] });
   $('#hTrain').onclick = () => startSession(tr.sess);
-  $('#hPick').onclick = () => { TAB = 'moves'; route(); };
+  $('#hPick').onclick = () => { TAB = 'train'; route(); };
 }
 
 function listView(f) {   // a coach playlist or a plan week, before you start
@@ -401,37 +401,36 @@ function listView(f) {   // a coach playlist or a plan week, before you start
   $('#view').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveView(b.dataset.mv, +b.dataset.v, () => listView(f), f.items, isWeek ? 'Week ' + f.n : f.name));
 }
 
-function planView() {
-  const p = cur(), next = planWeek(p);
-  V(`<h1 class="h">4-WEEK <span class="lime">PLAN</span></h1><p class="sub">10 minutes. 3 times a week. 4 weeks. Do each week ${PLAN_TIMES} times, then move up.</p>
-    ${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES); return `<div class="card">
-      <div class="k" style="color:${next && next.n === w.n ? 'var(--acc)' : 'var(--mut)'};font-weight:800;font-size:12px;letter-spacing:.14em">WEEK ${w.n}${next && next.n === w.n ? ' · UP NEXT' : d >= PLAN_TIMES ? ' · DONE' : ''}</div>
-      <h2 style="font-size:28px;margin:2px 0 4px">${esc(w.title)}</h2><p class="sub" style="margin-bottom:10px">${esc(w.blurb)}</p>
-      <div class="pips">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="row"><button class="btn" data-see="${w.n}">See the moves</button><button class="btn ${next && next.n === w.n ? 'main' : ''}" data-go="${w.n}">Start</button></div></div>`; }).join('')}`);
-  $('#view').querySelectorAll('[data-see]').forEach(b => b.onclick = () => listView(PLAN[b.dataset.see - 1]));
-  $('#view').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const w = PLAN[b.dataset.go - 1]; startSession({ kind: 'plan', ref: 'w' + w.n, name: 'Week ' + w.n + ': ' + w.title, items: w.items }); });
-}
-
-function movesView() {
-  const p = cur(), cover = it => posterUrl(vOf(it.id, it.v).c, 320);
-  V(`<h1 class="h">MY <span class="lime">PLAYLISTS</span></h1>
+function trainView() {   // everything you can press play on: the 4-week plan, your playlists, Coach's playlists
+  const p = cur(), next = planWeek(p), cover = it => posterUrl(vOf(it.id, it.v).c, 320);
+  V(`<h1 class="h">LET’S <span class="lime">TRAIN</span></h1>
+    <h2 class="sec-t">4-WEEK PLAN</h2><p class="sub">10 minutes, 3 times a week. Do each week ${PLAN_TIMES} times, then move up.</p>
+    <div class="pl-row" id="tWeeks">${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES), up = next && next.n === w.n;
+      return `<button class="pl-card wk-card${up ? ' up' : ''}" data-wk="${w.n}"><span class="pl-cv" style="background-image:url('${cover(w.items[0])}')"><span class="wk-k">Week ${w.n}${up ? ' · Up next' : d >= PLAN_TIMES ? ' · Done' : ''}</span></span>
+        <b>${esc(w.title)}</b><span class="pips">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</span></button>`; }).join('')}</div>
+    <h2 class="sec-t">MY PLAYLISTS</h2>
     <div class="pl-row">${p.playlists.map(pl => `<button class="pl-card" data-my="${pl.id}"><span class="pl-cv"${pl.items[0] ? ` style="background-image:url('${cover(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
       <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}
       ${p.playlists.length < PL_MAX ? `<button class="pl-card pl-new" id="hNew"><span class="pl-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}</div>
     <h2 class="sec-t">COACH PLAYLISTS</h2>
     <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${cover(f.items[0])}">
-      <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>
-    <h2 class="h lib-h">MOVE <span class="lime">LIBRARY</span></h2><p class="sub">Watch Coach, read the steps, then practice. Tap + to add a move to a playlist.</p>
+      <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>`);
+  const up = $('#tWeeks .up'); if (up) $('#tWeeks').scrollLeft = Math.max(0, up.offsetLeft - 16);
+  $('#view').querySelectorAll('[data-wk]').forEach(b => b.onclick = () => listView(PLAN[b.dataset.wk - 1]));
+  $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
+  $('#view').querySelectorAll('[data-my]').forEach(b => b.onclick = () => myListView(b.dataset.my));
+  const nw = $('#hNew'); if (nw) nw.onclick = newPlaylist;
+}
+
+function skillsView() {   // the move library, like the site's Skill Library
+  const p = cur();
+  V(`<h1 class="h">SKILL <span class="lime">LIBRARY</span></h1><p class="sub">Watch Coach, read the steps, then practice. Tap + to add a move to a playlist.</p>
     ${SECTIONS.map(s => `<h2 class="sec-t">${s.name.toUpperCase()}</h2><div class="list">${MOVES.filter(m => m.sec === s.id).map(m => {
       const n = m.v.reduce((a, _, i) => a + ((p.moves[m.id + ':' + i] || {}).n || 0), 0);
       return `<div class="item mv-row"><button class="mv-open" data-mv="${m.id}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
         <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}${n ? ' · done ' + n + '×' : ''}</small></span></button>
         <button class="mv-plus" data-add="${m.id}" aria-label="Add ${esc(m.name)} to a playlist">${PLUS}</button></div>`;
     }).join('')}</div>`).join('')}`);
-  $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
-  $('#view').querySelectorAll('[data-my]').forEach(b => b.onclick = () => myListView(b.dataset.my));
-  const nw = $('#hNew'); if (nw) nw.onclick = newPlaylist;
   $('#view').querySelectorAll('[data-mv]').forEach(b => { const m = MOVE[b.dataset.mv], sec = SECTIONS.find(x => x.id === m.sec);
     b.onclick = () => moveView(m.id, 0, () => route(), MOVES.filter(x => x.sec === m.sec).map(x => ({ id: x.id, v: 0 })), sec.name); });
   $('#view').querySelectorAll('[data-add]').forEach(b => b.onclick = () => addToPlaylist(b.dataset.add, 0));
@@ -597,7 +596,7 @@ function newPlaylist() {
 
 function myListView(plId, keep) {
   const p = cur(), pl = plOf(plId);
-  if (!pl) { TAB = 'moves'; return route(); }
+  if (!pl) { TAB = 'train'; return route(); }
   const items = pl.items, first = items[0], y = keep ? scrollY : 0;
   chrome(true);
   const row = (it, i) => { const m = MOVE[it.id], v = vOf(it.id, it.v); return `<div class="pl-it" data-i="${i}">
@@ -620,7 +619,7 @@ function myListView(plId, keep) {
   if (y) scrollTo(0, y);
   const redraw = (now, focus) => { plSave(now); myListView(pl.id, true); if (focus) { const b = $(focus); if (b) b.focus(); } };
   const play = () => startSession({ kind: 'mine', ref: pl.id, name: pl.name, items: items.map(it => ({ ...it })), back: () => myListView(pl.id) });
-  $('#plBack').onclick = () => { TAB = 'moves'; route(); };
+  $('#plBack').onclick = () => { TAB = 'train'; route(); };
   $('#plRen').onclick = () => renamePlaylist(pl);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#plHero', play); on('#plGo', play);
@@ -676,7 +675,7 @@ function renamePlaylist(pl) {
   $('#plDel').onclick = () => {
     sheet(`<h2>Delete ${esc(pl.name)}?</h2><p class="sub">The playlist goes away. Your progress on its moves stays.</p>
       <div class="row"><button class="btn" data-close>Keep</button><button class="btn red" id="plDelGo">Delete</button></div>`);
-    $('#plDelGo').onclick = () => { const p = cur(); p.playlists = p.playlists.filter(x => x.id !== pl.id); plSave(true); sheetClose(); TAB = 'moves'; route(); toast('Playlist deleted'); };
+    $('#plDelGo').onclick = () => { const p = cur(); p.playlists = p.playlists.filter(x => x.id !== pl.id); plSave(true); sheetClose(); TAB = 'train'; route(); toast('Playlist deleted'); };
   };
 }
 
