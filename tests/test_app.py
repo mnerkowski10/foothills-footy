@@ -313,6 +313,8 @@ def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_
     assert "week 1" in page.get_attribute("#hTrain", "aria-label")
     band, tk = page.locator(".hb-band").bounding_box(), page.locator(".tk").bounding_box()
     assert tk["y"] < band["y"] + band["height"] - 40                        # the ticket sits over the bottom of the band
+    go = page.locator("#hGo").bounding_box()
+    assert go["x"] > tk["x"] + 8 and go["x"] + go["width"] < tk["x"] + tk["width"] - 8   # the button stays inside the ticket
     page.click("#hGo")
     run_session(page)
     page.wait_for_selector(".done")
