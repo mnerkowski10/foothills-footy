@@ -407,6 +407,7 @@ def test_player_makes_and_edits_their_own_playlist(open_app, fb):
     page.click("#amF [data-f=warm]")
     assert page.locator(".am-ck").count() == 5
     page.check(".am-ck[data-id=toe-taps]")
+    page.check(".am-ck[data-id=warm-pull-back]")
     # watch a move before ticking it: the picture opens its clip
     page.click("[data-pv=warm-pull-back]")
     assert page.locator("#pvVid").count() == 1
