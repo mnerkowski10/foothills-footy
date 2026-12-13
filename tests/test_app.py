@@ -630,3 +630,21 @@ def test_button_text_stays_on_one_line_on_a_small_phone(open_app, fb):
     assert page.evaluate(ONE_LINE) == [], "done"
     shot(page, "one-line-done")
     assert not page.errors
+
+
+def test_rest_times_fit_on_one_row_and_the_skills_icon_is_a_ball(open_app, fb):
+    page = open_app(fb, w=360, h=740, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("[data-tab=settings]")
+    page.wait_for_selector("#sRest")
+    chips = page.locator("#sRest button")
+    assert chips.all_inner_texts() == ["5 sec", "10 sec", "20 sec"]
+    tops = {round(b["y"]) for b in (chips.nth(i).bounding_box() for i in range(3))}
+    assert len(tops) == 1, "the three rest times sit on one row"
+    assert chips.nth(1).get_attribute("aria-label") == "10 seconds"
+    page.click("#sRest [data-r='10']")
+    assert page.locator("#sRest [data-r='10']").get_attribute("aria-pressed") == "true"
+    # the ball icon has filled patches
+    assert page.locator("[data-tab=skills] svg .fl").count() == 1
+    shot(page, "rest-times-one-row")
+    assert not page.errors

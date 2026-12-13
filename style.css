@@ -414,3 +414,11 @@ html[data-theme="light"] .done h1 { color: var(--txt); }
 .wk-card .pips { margin: 8px 2px 2px; gap: 4px; }
 .wk-card .pips i { width: 20px; height: 6px; }
 .pl-row { scroll-padding: 0 16px; }   /* cards snap 16px in from the edge, lined up with the page */
+
+/* soccer ball icon: its patches are filled, the rest is outline */
+svg .fl { fill: currentColor; stroke: none; }
+.tabs .ti .fl { fill: var(--lime); }
+.badge .bi svg .fl { fill: #6b6b6b; }
+.chips.one { flex-wrap: nowrap; }
+.chips.one button { min-width: 0; }
+.badge.got .bi svg .fl { fill: var(--lime); }
