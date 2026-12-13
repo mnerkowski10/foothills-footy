@@ -231,7 +231,7 @@ function show(id, on) { $(id).classList.toggle('on', !!on); }
 function phase(p) {
   S.phase = p;
   show('cap', p === 'coach'); show('timer', p === 'work'); show('rest', p === 'rest');
-  $('strip').style.opacity = p === 'rest' ? 0 : 1; $('strip').style.transition = 'opacity .4s';
+  $('strip').style.opacity = (p === 'rest' || p === 'end') ? 0 : 1; $('strip').style.transition = 'opacity .4s';
   document.querySelector('.shadeT').style.opacity = p === 'rest' ? 0 : 1;
   vA.style.filter = p === 'rest' ? 'brightness(.35) grayscale(.5)' : '';
 }
