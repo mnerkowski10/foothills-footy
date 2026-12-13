@@ -117,6 +117,22 @@ body.starting .hud,body.starting .strip{opacity:0}
 .start li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.12);font-weight:700}
 .start li em{font-style:normal;color:var(--l);width:22px;font-size:13px}
 .start li span{flex:1}.start li small{color:#9a9a9a;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.sets{max-width:520px;margin:0 0 22px;display:grid;gap:10px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.srow>span{font-weight:700;font-size:15px;white-space:nowrap}
+.srow.dim>span{color:#777}
+.sg{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:3px;flex:none}
+.sg button{height:36px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:800;letter-spacing:.04em;white-space:nowrap;color:#d4d4d4}
+.sg button.on{background:var(--l);color:var(--k)}
+.srow.dim .sg button.on{background:#555;color:#ddd}
+.shint{font-size:12px;color:#8a8a8a;margin-top:-4px}
+.sheet{position:absolute;inset:0;z-index:11;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s}
+.sheet.on{opacity:1;pointer-events:auto}
+.sheet>div{width:100%;max-width:560px;background:#141414;border:1px solid rgba(255,255,255,.12);border-radius:22px 22px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom) + 20px);transform:translateY(30px);transition:transform .3s var(--ease)}
+.sheet.on>div{transform:none}
+.sheet .sets{margin:16px 0 18px;max-width:none}
+@media (min-aspect-ratio:4/5){.sheet{align-items:center}.sheet>div{border-radius:22px}}
+.start{overflow-y:auto}
 .note{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:3;font-size:10px;color:rgba(255,255,255,.35);letter-spacing:.1em;text-transform:uppercase}
 
 /* wide screens: labels move to the corners around the video */
@@ -145,10 +161,10 @@ body.starting .hud,body.starting .strip{opacity:0}
 
   <div class="hud">
     <div class="hrow"><span class="mv" id="mv">Move <b>1</b> of 3</span><span class="sp" style="flex:1"></span>
-      <button class="cb" id="xBtn" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <button class="cb" id="setBtn" aria-label="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg></button><button class="cb" id="xBtn" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="seg" id="seg"></div>
   </div>
-  <div class="xw"><button class="cb" id="xBtn2" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="xw"><button class="cb" id="setBtn2" aria-label="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg></button><button class="cb" id="xBtn2" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 
   <div class="cap" id="cap"><span class="lab" id="capN">Step 1 of 4</span><p id="capT"></p><div class="dots" id="dots"></div>
     <div class="watch"><span class="lab">Watch the coach</span><button class="pill g" id="skip" style="height:40px;padding:0 18px;pointer-events:auto">Start now</button></div></div>
@@ -178,10 +194,11 @@ body.starting .hud,body.starting .strip{opacity:0}
   <div class="start" id="start">
     <span class="lab" style="color:var(--l)">Prototype · full video player</span>
     <h1 class="bb">Tonight's session</h1>
-    <p>Three moves, 30 seconds each so you can see every part quickly: coach steps, 3-2-1, your turn, the last 3 seconds, and the rest screen. Tap anywhere while it plays to see the buttons.</p>
-    <ol id="list"></ol>
+    <p>Three moves, 30 seconds each, so you can try every part quickly.</p>
+    <ol id="list"></ol><div class="sets" id="sets1"></div>
     <button class="pill l" id="go" style="align-self:flex-start">Start session</button>
   </div>
+  <div class="sheet" id="sheet"><div><span class="bb" style="font-size:40px">Settings</span><div class="sets" id="sets2"></div><button class="pill l" id="setDone" style="width:100%">Done</button></div></div>
   <div class="note">Prototype</div>
 </div>
 
@@ -193,12 +210,31 @@ const WORK = 30, REST = 10, LEVELS = { Easy: 1, Medium: 2, Hard: 3 };
 const $ = id => document.getElementById(id);
 const items = PLAN.map(([id, k]) => { const m = MOVE[id], v = m.v[k]; return { id, name: m.name, lvl: v.l, clip: v.c, me: v.me || m.fp || '', steps: v.s || [], voice: voiceUrl(v.voice) }; });
 const N = items.length;
+const OPT = { coach: true, rest: 10, sound: true, slow: false };
+const ROWS = [
+  ['coach', 'Coach instructions', [[true, 'On'], [false, 'Off']]],
+  ['rest', 'Rest time', [[5, '5 sec'], [10, '10 sec'], [20, '20 sec']]],
+  ['sound', 'Sound', [[true, 'On'], [false, 'Off']]],
+  ['slow', 'Video speed', [[false, 'Normal'], [true, 'Slow']]],
+];
+function drawSets() {
+  for (const box of [document.getElementById('sets1'), document.getElementById('sets2')]) {
+    box.innerHTML = ROWS.map(([k, label, opts]) => `<div class="srow${k === 'rest' && OPT.coach ? ' dim' : ''}"><span>${label}</span><div class="sg">` +
+      opts.map(([v, t], j) => `<button data-k="${k}" data-j="${j}" class="${OPT[k] === v ? 'on' : ''}">${t}</button>`).join('') + '</div></div>' +
+      (k === 'rest' && OPT.coach ? '<div class="shint">Rest time is used when coach instructions are off.</div>' : '')).join('');
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.sg button'); if (!b) return;
+  const row = ROWS.find(r => r[0] === b.dataset.k); const v = row[2][+b.dataset.j][1] !== undefined ? row[2][+b.dataset.j][0] : null;
+  setOpt(b.dataset.k, v);
+});
 
 /* ---------- sound: beeps from the browser, coach voice from the site ---------- */
-let ac = null, soundOn = true;
+let ac = null; const isSound = () => OPT.sound;
 const aud = new Audio(); aud.preload = 'auto';
 function beep(f = 880, d = .12, vol = .25) {
-  if (!soundOn) return; try {
+  if (!isSound()) return; try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
     g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d);
@@ -238,39 +274,41 @@ function phase(p) {
 }
 
 function coach(i) {   // the coach reads the steps over the move in slow motion
+  if (!OPT.coach) return rest(i);
   S.i = i; labels(i); const it = items[i];
   swapTo(it.clip, .5); phase('coach');
   const n = it.steps.length; $('dots').innerHTML = it.steps.map(() => '<i><b></b></i>').join('');
   S.k = -1; S.left = Math.max(8, n * 3.2); S.total = S.left; S.run = true;
-  if (soundOn && it.voice) { aud.src = it.voice; aud.currentTime = 0; aud.play().catch(() => {}); aud.onended = () => { if (S.phase === 'coach') countdown(); }; }
+  if (isSound() && it.voice) { aud.src = it.voice; aud.currentTime = 0; aud.play().catch(() => {}); aud.onended = () => { if (S.phase === 'coach') countdown(); }; }
 }
 function stepAt() {
   const it = items[S.i], n = it.steps.length; if (!n) return;
-  const prog = (aud.duration && !aud.paused && soundOn) ? aud.currentTime / aud.duration : 1 - S.left / S.total;
+  const prog = (aud.duration && !aud.paused && isSound()) ? aud.currentTime / aud.duration : 1 - S.left / S.total;
   const k = Math.max(0, Math.min(n - 1, Math.floor(prog * n)));
   const dots = [...$('dots').children]; dots.forEach((d, j) => { d.className = j < k ? 'd' : ''; d.firstChild.style.width = j === k ? Math.round((prog * n - k) * 100) + '%' : ''; });
   if (k !== S.k) { S.k = k; $('capN').textContent = `Step ${k + 1} of ${n}`; $('capT').innerHTML = `<span>${it.steps[k]}</span>`; }
 }
 let cdT = [];
 function countdown() {
-  aud.pause(); phase('count'); S.run = false; const it = items[S.i]; setVid(vA, it.clip, 1);
+  aud.pause(); phase('count'); S.run = false; const it = items[S.i]; setVid(vA, it.clip, OPT.slow ? .5 : 1);
   const c = $('count'); [3, 2, 1, 'Go'].forEach((x, j) => cdT.push(setTimeout(() => {
     c.innerHTML = `<span class="bb ${x === 'Go' ? 'go' : ''}">${x}</span>`;
     if (x === 'Go') { beep(1320, .25, .3); vib(120); flash(); cdT.push(setTimeout(() => { c.innerHTML = ''; work(); }, 650)); } else { beep(660, .1); vib(30); }
   }, j * 900)));
 }
 function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+function goNow() { beep(1320, .25, .3); vib(120); flash(); setVid(vA, items[S.i].clip, OPT.slow ? .5 : 1); work(); }
 function work() { phase('work'); S.left = WORK; S.total = WORK; S.run = true; $('timer').classList.remove('last'); }
 function moveDone() {
   S.run = false; beep(1046, .18, .3); setTimeout(() => beep(1568, .3, .3), 140); vib([60, 40, 120]); flash();
   $('done').innerHTML = `<div><span class="ck"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="bb">${S.i + 1 < N ? 'Nice!' : 'Session done!'}</span></div>`;
   seg.children[S.i].className = 'd';
-  setTimeout(() => { $('done').innerHTML = ''; S.i + 1 < N ? rest(S.i + 1) : finish(); }, 1300);
+  setTimeout(() => { $('done').innerHTML = ''; S.i + 1 < N ? coach(S.i + 1) : finish(); }, 1300);
 }
 function rest(i) {   // the next move is shown while you catch your breath
   S.i = i; labels(i); const it = items[i]; swapTo(it.clip, 1); phase('rest');
-  $('rest').querySelector('.lab').innerHTML = `Up next · Move ${i + 1} of ${N}`; $('rLvl').innerHTML = lvlHTML(it.lvl); $('rNm').textContent = it.name;
-  S.left = REST; S.total = REST; S.run = true; $('rn').textContent = REST;
+  $('rest').querySelector('.lab').innerHTML = (i === 0 ? 'Get ready' : 'Up next') + ` · Move ${i + 1} of ${N}`; $('rLvl').innerHTML = lvlHTML(it.lvl); $('rNm').textContent = it.name;
+  S.left = OPT.rest; S.total = OPT.rest; S.run = true; $('rn').textContent = OPT.rest;
 }
 function finish() { phase('end'); document.body.classList.add('starting'); $('start').classList.remove('off'); $('start').querySelector('h1').textContent = 'Session done'; $('go').textContent = 'Go again'; }
 
@@ -278,7 +316,7 @@ function loop(t) {
   const dt = last ? (t - last) / 1000 : 0; last = t;
   if (S.run && !paused) {
     S.left -= dt;
-    if (S.phase === 'coach') { stepAt(); if (S.left <= 0 && (!soundOn || aud.paused || aud.ended || !aud.duration)) countdown(); }
+    if (S.phase === 'coach') { stepAt(); if (S.left <= 0 && (!isSound() || aud.paused || aud.ended || !aud.duration)) countdown(); }
     else if (S.phase === 'work') {
       const s = Math.ceil(S.left); $('tnum').textContent = mmss(S.left);
       seg.children[S.i].style.setProperty('--p', 1 - S.left / S.total);
@@ -287,7 +325,7 @@ function loop(t) {
     } else if (S.phase === 'rest') {
       const s = Math.ceil(S.left); $('rn').textContent = Math.max(0, s);
       if (s <= 3 && s > 0 && s !== S.lastS) { S.lastS = s; beep(660, .08, .18); }
-      if (S.left <= 0) { S.lastS = 0; coach(S.i); }
+      if (S.left <= 0) { S.lastS = 0; goNow(); }
     }
   }
   requestAnimationFrame(loop);
@@ -299,8 +337,8 @@ let paused = false, hideT = null;
 const PP = { pause: '<svg width="28" height="28" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#0a0a0a"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#0a0a0a"/></svg>', play: '<svg width="30" height="30" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0a0a0a"/></svg>' };
 $('pp').innerHTML = PP.pause;
 function showCtl() { document.body.classList.add('ctl-on'); show('ctl', true); clearTimeout(hideT); hideT = setTimeout(() => { show('ctl', false); document.body.classList.remove('ctl-on'); }, 3500); }
-function setPause(on) { paused = on; show('pause', on); $('pp').innerHTML = on ? PP.play : PP.pause; on ? (vA.pause(), aud.pause()) : (vA.play().catch(() => {}), S.phase === 'coach' && soundOn && aud.src && aud.play().catch(() => {})); }
-$('stage').addEventListener('click', e => { if (e.target.closest('button') || S.phase === 'start' || S.phase === 'end') return; $('ctl').classList.contains('on') ? (show('ctl', false), document.body.classList.remove('ctl-on')) : showCtl(); });
+function setPause(on) { paused = on; show('pause', on); $('pp').innerHTML = on ? PP.play : PP.pause; on ? (vA.pause(), aud.pause()) : (vA.play().catch(() => {}), S.phase === 'coach' && isSound() && aud.src && aud.play().catch(() => {})); }
+$('stage').addEventListener('click', e => { if (e.target.closest('button') || e.target.closest('.sheet') || S.phase === 'start' || S.phase === 'end') return; $('ctl').classList.contains('on') ? (show('ctl', false), document.body.classList.remove('ctl-on')) : showCtl(); });
 $('pp').onclick = () => { setPause(!paused); showCtl(); };
 $('resume').onclick = () => setPause(false);
 $('quit').onclick = () => { setPause(false); S.run = false; aud.pause(); phase('end'); finish(); };
@@ -309,17 +347,36 @@ const jump = i => { cdT.forEach(clearTimeout); cdT = []; $('count').innerHTML = 
 $('prev').onclick = () => jump(Math.max(0, S.i - 1));
 $('next').onclick = () => jump(Math.min(N - 1, S.i + 1));
 $('skip').onclick = () => countdown();
-$('restGo').onclick = () => coach(S.i);
+$('restGo').onclick = () => goNow();
 $('restAdd').onclick = () => { S.left += 10; S.total += 10; };
-$('snd').onclick = e => { soundOn = !soundOn; e.target.textContent = soundOn ? 'Sound on' : 'Sound off'; e.target.classList.toggle('on', !soundOn); if (!soundOn) aud.pause(); showCtl(); };
+$('snd').onclick = () => { setOpt('sound', !OPT.sound); showCtl(); };
 document.querySelectorAll('.vw [data-v]').forEach(b => b.onclick = () => {
   const it = items[S.i]; const clip = b.dataset.v === 'me' && it.me ? it.me : it.clip;
   document.querySelectorAll('.vw [data-v]').forEach(x => x.classList.toggle('on', x === b));
   setVid(vA, clip, vA.playbackRate); showCtl();
 });
+function setOpt(k, v) {
+  OPT[k] = v; drawSets();
+  $('snd').textContent = OPT.sound ? 'Sound on' : 'Sound off';
+  if (k === 'sound' && !v) aud.pause();
+  if (k === 'slow' && S.phase === 'work') { vA.playbackRate = v ? .5 : 1; vA.defaultPlaybackRate = vA.playbackRate; }
+  if (k === 'coach' && !v && S.phase === 'coach') { sheetWasPaused = true; aud.pause(); S.run = false; pendingSwitch = true; }
+  if (k === 'rest' && S.phase === 'rest') { S.left = Math.min(S.left, v); S.total = v; }
+}
+let sheetPaused = false, sheetWasPaused = false, pendingSwitch = false;
+function openSheet() { if (S.phase === 'start' || S.phase === 'end') return; sheetPaused = !paused; if (sheetPaused) { paused = true; vA.pause(); aud.pause(); } show('sheet', true); show('ctl', false); document.body.classList.remove('ctl-on'); }
+function closeSheet() {
+  show('sheet', false);
+  if (pendingSwitch) { pendingSwitch = false; paused = false; rest(S.i); return; }
+  if (sheetPaused) { sheetPaused = false; setPause(false); }
+}
+$('setBtn').onclick = $('setBtn2').onclick = openSheet;
+$('setDone').onclick = closeSheet;
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+drawSets();
 $('go').onclick = () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
-  aud.src = items[0].voice; aud.play().then(() => aud.pause()).catch(() => {});   // unlocks the coach's voice on phones
+  if (OPT.sound) { aud.src = items[0].voice; aud.play().then(() => aud.pause()).catch(() => {}); }   // unlocks the coach's voice on phones
   $('start').classList.add('off'); document.body.classList.remove('starting'); seg.innerHTML = items.map(() => '<i></i>').join('');
   coach(0);
 };
