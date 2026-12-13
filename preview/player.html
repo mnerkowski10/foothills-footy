@@ -16,17 +16,21 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bb{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;line-height:.86;letter-spacing:.01em}
 .lab{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
 
-/* stage: the video fills the screen on a phone; on a wide screen it sits in the middle over a blurred copy of itself */
+/* stage: the whole 3:4 video always shows, never cropped, over a blurred copy of itself (like the site's player) */
 #stage{position:fixed;inset:0;overflow:hidden;background:var(--k)}
 .blur{position:absolute;inset:-60px;background:center/cover;filter:blur(40px) brightness(.32) saturate(1.2);opacity:0;transition:opacity .6s}
 .col{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;overflow:hidden}
-.col video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 85%;transition:opacity .5s var(--ease),filter .5s}
+.col video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;transition:opacity .5s var(--ease),filter .5s}
 .col video.next{opacity:0}
 .shadeT{position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(0,0,0,.82) 0,rgba(0,0,0,.55) 45%,rgba(0,0,0,0));pointer-events:none;transition:opacity .4s}
 .shadeB{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(0deg,rgba(0,0,0,.9) 0,rgba(0,0,0,.5) 55%,rgba(0,0,0,0));pointer-events:none}
 @media (min-aspect-ratio:4/5){
   .blur{opacity:1}
   .col{width:min(100%,calc(100vh * .75))}
+}
+@media (max-aspect-ratio:4/5){
+  .blur{opacity:1}
+  .col{top:50%;bottom:auto;height:min(100%,calc(100vw * 4 / 3));transform:translate(-50%,-50%)}
 }
 
 /* top bar */
