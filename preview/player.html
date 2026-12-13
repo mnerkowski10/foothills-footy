@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="robots" content="noindex">
+<title>Player prototype: full video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--l:#a3e635;--k:#0a0a0a;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--k);color:#fff;font-family:Montserrat,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bb{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;line-height:.86;letter-spacing:.01em}
+.lab{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
+
+/* stage: the video fills the screen on a phone; on a wide screen it sits in the middle over a blurred copy of itself */
+#stage{position:fixed;inset:0;overflow:hidden;background:var(--k)}
+.blur{position:absolute;inset:-60px;background:center/cover;filter:blur(40px) brightness(.32) saturate(1.2);opacity:0;transition:opacity .6s}
+.col{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;overflow:hidden}
+.col video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 85%;transition:opacity .5s var(--ease),filter .5s}
+.col video.next{opacity:0}
+.shadeT{position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(0,0,0,.82) 0,rgba(0,0,0,.55) 45%,rgba(0,0,0,0));pointer-events:none;transition:opacity .4s}
+.shadeB{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(0deg,rgba(0,0,0,.9) 0,rgba(0,0,0,.5) 55%,rgba(0,0,0,0));pointer-events:none}
+@media (min-aspect-ratio:4/5){
+  .blur{opacity:1}
+  .col{width:min(100%,calc(100vh * .75))}
+}
+
+/* top bar */
+.hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 0;z-index:5;pointer-events:none}
+.hrow{display:flex;align-items:center;gap:10px}
+.mv{font-size:22px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.mv b{color:var(--l);display:inline-block;min-width:.7em;text-align:center}
+.cb{pointer-events:auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(10,10,10,.55);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.seg{display:flex;gap:4px;margin-top:12px}
+.seg i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden;position:relative}
+.seg i::after{content:"";position:absolute;inset:0;background:var(--l);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .25s linear}
+.seg i.d::after{transform:scaleX(1)}
+
+/* the giant timer */
+.timer{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 92px);z-index:4;pointer-events:none;opacity:0;transform:translateY(-12px);transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.timer.on{opacity:1;transform:none}
+.tnum{display:block;font-size:min(64vw,300px);font-variant-numeric:tabular-nums;text-shadow:0 6px 40px rgba(0,0,0,.45);transition:color .2s}
+.tbar{height:10px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:6px}
+.tbar i{display:block;height:100%;width:100%;background:var(--l);transform-origin:left;transition:transform .25s linear}
+.tlab{margin-top:10px;color:#e5e5e5}
+.timer.last .tnum{color:var(--l);animation:pulse 1s var(--ease) infinite}
+@keyframes pulse{0%{transform:scale(1)}12%{transform:scale(1.07)}40%{transform:scale(1)}}
+.timer .tnum{transform-origin:left 70%}
+
+/* the name strip at the bottom */
+.strip{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:0 16px calc(env(safe-area-inset-bottom) + 20px);pointer-events:none}
+.lvl{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--l)}
+.lvl i{display:inline-flex;gap:3px}.lvl u{width:10px;height:10px;border-radius:2px;background:var(--l)}.lvl u.o{background:rgba(255,255,255,.25)}
+.nm{font-size:clamp(40px,11vw,64px);margin-top:6px}
+.nxt{display:flex;align-items:center;gap:8px;margin-top:10px;color:#cfcfcf;font-size:14px;font-weight:600}
+.nxt b{color:#fff}
+
+/* coach steps, karaoke style */
+.cap{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 96px);z-index:4;background:rgba(14,14,14,.82);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:16px 18px 14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transform:translateY(-10px);transition:opacity .4s var(--ease),transform .4s var(--ease);pointer-events:none}
+.cap.on{opacity:1;transform:none}
+.cap .lab{color:var(--l)}
+.cap p{margin:8px 0 0;font-size:clamp(20px,5.6vw,26px);font-weight:700;line-height:1.3;min-height:2.6em}
+.cap p span{display:inline-block;animation:rise .45s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.dots{display:flex;gap:6px;margin-top:12px}.dots i{flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}.dots i b{display:block;height:100%;width:0;background:#fff}
+.dots i.d b{width:100%}
+.watch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.watch .lab{color:#bdbdbd}
+
+/* 3-2-1 */
+.count{position:absolute;inset:0;z-index:7;display:grid;place-items:center;pointer-events:none}
+.count span{font-size:min(80vw,420px);color:var(--l);text-shadow:0 0 60px rgba(163,230,53,.35);animation:pop .9s var(--ease) both}
+.count span.go{color:#fff;font-size:min(52vw,300px)}
+@keyframes pop{0%{opacity:0;transform:scale(1.6)}25%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.92)}}
+.flash{position:absolute;inset:0;z-index:6;background:var(--l);opacity:0;pointer-events:none}
+.flash.on{animation:fl .5s ease-out}
+@keyframes fl{0%{opacity:.35}100%{opacity:0}}
+
+/* rest */
+.rest{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;pointer-events:none;transition:opacity .45s var(--ease)}
+.rest.on{opacity:1;pointer-events:auto}
+.rest .rn{font-size:min(90vw,380px);font-variant-numeric:tabular-nums}
+.rest .lab{color:var(--l);font-size:15px}
+.done{position:absolute;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none}
+.done div{display:flex;flex-direction:column;align-items:center;gap:6px;animation:pop 1.3s var(--ease) both}
+.done .ck{width:120px;height:120px;border-radius:50%;background:var(--l);display:grid;place-items:center;box-shadow:0 0 0 12px rgba(163,230,53,.18)}
+.done .bb{font-size:64px}
+
+/* buttons: hidden until a tap */
+.ctl{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(0deg,rgba(0,0,0,.92) 60%,rgba(0,0,0,0));transform:translateY(105%);transition:transform .35s var(--ease)}
+.ctl.on{transform:none}
+body.ctl-on .strip{opacity:0!important}
+body.starting .hud,body.starting .strip{opacity:0}
+.hud,.strip{transition:opacity .3s}
+.crow{display:flex;align-items:center;justify-content:center;gap:30px}
+.big{width:76px;height:76px;border-radius:50%;background:var(--l);display:grid;place-items:center;color:var(--k);box-shadow:0 8px 30px rgba(163,230,53,.3)}
+.sm{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.18)}
+.vw{display:flex;justify-content:center;gap:6px;margin-top:16px}
+.vw button{padding:9px 14px;border-radius:99px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#d4d4d4;border:1px solid rgba(255,255,255,.18);white-space:nowrap}
+.vw button.on{background:#fff;color:var(--k);border-color:#fff}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 28px;border-radius:99px;font-size:14px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.pill.l{background:var(--l);color:var(--k)}.pill.g{border:1px solid rgba(255,255,255,.3)}
+.pause{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .3s}
+.pause.on{opacity:1;pointer-events:auto}
+.pause .bb{font-size:84px}
+
+/* start card */
+.start{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;padding:24px 20px calc(env(safe-area-inset-bottom) + 28px);background:linear-gradient(0deg,rgba(0,0,0,.95) 35%,rgba(0,0,0,.35));transition:opacity .4s}
+.start.off{opacity:0;pointer-events:none}
+.start h1{margin:10px 0 6px;font-size:clamp(52px,14vw,88px)}
+.start p{margin:0 0 22px;color:#cfcfcf;font-size:15px;line-height:1.5;max-width:520px}
+.start ol{list-style:none;margin:0 0 24px;padding:0;max-width:520px}
+.start li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.12);font-weight:700}
+.start li em{font-style:normal;color:var(--l);width:22px;font-size:13px}
+.start li span{flex:1}.start li small{color:#9a9a9a;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.note{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:3;font-size:10px;color:rgba(255,255,255,.35);letter-spacing:.1em;text-transform:uppercase}
+
+/* wide screens: labels move to the corners around the video */
+@media (min-aspect-ratio:4/5){
+  .hud{left:max(24px,calc(50% - 50vh * .75 - 340px));right:auto;width:300px;padding-top:28px}
+  .hrow .sp,.hrow .cb{display:none}
+  .xw{position:absolute;right:28px;top:28px;z-index:9;display:flex!important;gap:8px}
+  .timer{left:auto;right:max(24px,calc(50% - 50vh * .75 - 340px));top:auto;bottom:40px;width:320px;text-align:right}
+  .timer .tnum{font-size:220px;transform-origin:right 70%}
+  .strip{left:max(24px,calc(50% - 50vh * .75 - 340px));right:auto;width:320px;bottom:40px;padding:0}
+  .cap{left:auto;right:max(24px,calc(50% - 50vh * .75 - 360px));top:auto;bottom:40px;width:340px}
+  .shadeT,.shadeB{display:none}
+}
+.xw{display:none}
+@media (max-aspect-ratio:4/5){ .xw{display:none!important} }
+</style>
+</head>
+<body class="starting">
+<div id="stage">
+  <div class="blur" id="blur"></div>
+  <div class="col" id="col">
+    <video id="v1" muted playsinline loop preload="auto"></video>
+    <video id="v2" class="next" muted playsinline loop preload="auto"></video>
+    <div class="shadeT"></div><div class="shadeB"></div>
+  </div>
+
+  <div class="hud">
+    <div class="hrow"><span class="mv" id="mv">Move <b>1</b> of 3</span><span class="sp" style="flex:1"></span>
+      <button class="cb" id="xBtn" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="seg" id="seg"></div>
+  </div>
+  <div class="xw"><button class="cb" id="xBtn2" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+  <div class="cap" id="cap"><span class="lab" id="capN">Step 1 of 4</span><p id="capT"></p><div class="dots" id="dots"></div>
+    <div class="watch"><span class="lab">Watch the coach</span><button class="pill g" id="skip" style="height:40px;padding:0 18px;pointer-events:auto">Start now</button></div></div>
+
+  <div class="timer" id="timer"><span class="bb tnum" id="tnum">30</span><div class="tbar"><i id="tbar"></i></div><div class="lab tlab">Seconds left</div></div>
+
+  <div class="strip" id="strip"><span class="lvl" id="lvl"></span><div class="bb nm" id="nm"></div><div class="nxt" id="nxt"></div></div>
+
+  <div class="rest" id="rest"><div class="lab">Up next</div><span class="bb rn" id="rn">10</span><div style="margin-top:8px"><span class="lvl" id="rLvl"></span><div class="bb" id="rNm" style="font-size:clamp(38px,10vw,60px);margin-top:6px"></div></div>
+    <div style="display:flex;gap:10px;margin-top:22px"><button class="pill l" id="restGo">Start now</button><button class="pill g" id="restAdd">Add 10 sec</button></div></div>
+
+  <div class="flash" id="flash"></div>
+  <div class="count" id="count"></div>
+  <div class="done" id="done"></div>
+
+  <div class="pause" id="pause"><span class="bb">Paused</span><button class="pill l" id="resume">Resume</button><button class="pill g" id="quit">End session</button></div>
+
+  <div class="ctl" id="ctl">
+    <div class="crow">
+      <button class="sm" id="prev" aria-label="Previous move"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M18 6 9 12l9 6z" fill="#fff"/><path d="M6 6v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <button class="big" id="pp" aria-label="Pause"></button>
+      <button class="sm" id="next" aria-label="Next move"><svg width="22" height="22" viewBox="0 0 24 24"><path d="m6 6 9 6-9 6z" fill="#fff"/><path d="M18 6v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="vw"><button class="on" data-v="coach">Coach view</button><button data-v="me">My view</button><button id="snd">Sound on</button></div>
+  </div>
+
+  <div class="start" id="start">
+    <span class="lab" style="color:var(--l)">Prototype · full video player</span>
+    <h1 class="bb">Tonight's session</h1>
+    <p>Three moves, 30 seconds each so you can see every part quickly: coach steps, 3-2-1, your turn, the last 3 seconds, and the rest screen. Tap anywhere while it plays to see the buttons.</p>
+    <ol id="list"></ol>
+    <button class="pill l" id="go" style="align-self:flex-start">Start session</button>
+  </div>
+  <div class="note">Prototype</div>
+</div>
+
+<script type="module">
+import { MOVE, videoUrl, posterUrl, voiceUrl } from '../data.js';
+
+const PLAN = [ ['pull-push', 0], ['v-pull', 0], ['sole-circles', 0] ];
+const WORK = 30, REST = 10, LEVELS = { Easy: 1, Medium: 2, Hard: 3 };
+const $ = id => document.getElementById(id);
+const items = PLAN.map(([id, k]) => { const m = MOVE[id], v = m.v[k]; return { id, name: m.name, lvl: v.l, clip: v.c, me: v.me || m.fp || '', steps: v.s || [], voice: voiceUrl(v.voice) }; });
+const N = items.length;
+
+/* ---------- sound: beeps from the browser, coach voice from the site ---------- */
+let ac = null, soundOn = true;
+const aud = new Audio(); aud.preload = 'auto';
+function beep(f = 880, d = .12, vol = .25) {
+  if (!soundOn) return; try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  } catch (e) {}
+}
+const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+/* ---------- video ---------- */
+let vA = $('v1'), vB = $('v2');
+function setVid(v, clip, rate = 1) { v.poster = posterUrl(clip, 640); if (v.dataset.clip !== clip) { v.src = videoUrl(clip); v.dataset.clip = clip; } v.playbackRate = rate; v.defaultPlaybackRate = rate; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+function swapTo(clip, rate) { setVid(vB, clip, rate); vB.classList.remove('next'); vA.classList.add('next'); [vA, vB] = [vB, vA]; $('blur').style.backgroundImage = `url(${posterUrl(clip, 640)})`; }
+
+/* ---------- labels ---------- */
+const seg = $('seg'); seg.innerHTML = items.map(() => '<i></i>').join('');
+function lvlHTML(l) { const n = LEVELS[l]; if (!n) return l; return '<i>' + [0, 1, 2].map(i => `<u class="${i < n ? '' : 'o'}"></u>`).join('') + '</i>' + l; }
+function labels(i) {
+  const it = items[i]; $('mv').innerHTML = `Move <b>${i + 1}</b> of ${N}`;
+  $('lvl').innerHTML = lvlHTML(it.lvl); $('nm').textContent = it.name;
+  const nx = items[i + 1]; $('nxt').innerHTML = nx ? `Next: <b>${nx.name}</b>` : 'Last move';
+  [...seg.children].forEach((s, k) => { s.className = k < i ? 'd' : ''; s.style.setProperty('--p', 0); });
+}
+$('list').innerHTML = items.map((it, i) => `<li><em>${i + 1}</em><span>${it.name}</span><small>${it.lvl} · ${WORK} sec</small></li>`).join('');
+
+/* ---------- the session ---------- */
+const S = { i: 0, phase: 'start', left: 0, run: false, steps: 0, k: -1 };
+let tick = null, last = 0;
+const mmss = t => { t = Math.max(0, Math.ceil(t)); return t < 60 ? String(t) : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+
+function show(id, on) { $(id).classList.toggle('on', !!on); }
+function phase(p) {
+  S.phase = p;
+  show('cap', p === 'coach'); show('timer', p === 'work'); show('rest', p === 'rest');
+  $('strip').style.opacity = (p === 'rest' || p === 'end') ? 0 : 1; $('strip').style.transition = 'opacity .4s';
+  document.querySelector('.shadeT').style.opacity = p === 'rest' ? 0 : 1;
+  vA.style.filter = p === 'rest' ? 'brightness(.35) grayscale(.5)' : '';
+}
+
+function coach(i) {   // the coach reads the steps over the move in slow motion
+  S.i = i; labels(i); const it = items[i];
+  swapTo(it.clip, .5); phase('coach');
+  const n = it.steps.length; $('dots').innerHTML = it.steps.map(() => '<i><b></b></i>').join('');
+  S.k = -1; S.left = Math.max(8, n * 3.2); S.total = S.left; S.run = true;
+  if (soundOn && it.voice) { aud.src = it.voice; aud.currentTime = 0; aud.play().catch(() => {}); aud.onended = () => { if (S.phase === 'coach') countdown(); }; }
+}
+function stepAt() {
+  const it = items[S.i], n = it.steps.length; if (!n) return;
+  const prog = (aud.duration && !aud.paused && soundOn) ? aud.currentTime / aud.duration : 1 - S.left / S.total;
+  const k = Math.max(0, Math.min(n - 1, Math.floor(prog * n)));
+  const dots = [...$('dots').children]; dots.forEach((d, j) => { d.className = j < k ? 'd' : ''; d.firstChild.style.width = j === k ? Math.round((prog * n - k) * 100) + '%' : ''; });
+  if (k !== S.k) { S.k = k; $('capN').textContent = `Step ${k + 1} of ${n}`; $('capT').innerHTML = `<span>${it.steps[k]}</span>`; }
+}
+let cdT = [];
+function countdown() {
+  aud.pause(); phase('count'); S.run = false; const it = items[S.i]; setVid(vA, it.clip, 1);
+  const c = $('count'); [3, 2, 1, 'Go'].forEach((x, j) => cdT.push(setTimeout(() => {
+    c.innerHTML = `<span class="bb ${x === 'Go' ? 'go' : ''}">${x}</span>`;
+    if (x === 'Go') { beep(1320, .25, .3); vib(120); flash(); cdT.push(setTimeout(() => { c.innerHTML = ''; work(); }, 650)); } else { beep(660, .1); vib(30); }
+  }, j * 900)));
+}
+function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+function work() { phase('work'); S.left = WORK; S.total = WORK; S.run = true; $('timer').classList.remove('last'); }
+function moveDone() {
+  S.run = false; beep(1046, .18, .3); setTimeout(() => beep(1568, .3, .3), 140); vib([60, 40, 120]); flash();
+  $('done').innerHTML = `<div><span class="ck"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="bb">${S.i + 1 < N ? 'Nice!' : 'Session done!'}</span></div>`;
+  seg.children[S.i].className = 'd';
+  setTimeout(() => { $('done').innerHTML = ''; S.i + 1 < N ? rest(S.i + 1) : finish(); }, 1300);
+}
+function rest(i) {   // the next move is shown while you catch your breath
+  S.i = i; labels(i); const it = items[i]; swapTo(it.clip, 1); phase('rest');
+  $('rest').querySelector('.lab').innerHTML = `Up next · Move ${i + 1} of ${N}`; $('rLvl').innerHTML = lvlHTML(it.lvl); $('rNm').textContent = it.name;
+  S.left = REST; S.total = REST; S.run = true; $('rn').textContent = REST;
+}
+function finish() { phase('end'); document.body.classList.add('starting'); $('start').classList.remove('off'); $('start').querySelector('h1').textContent = 'Session done'; $('go').textContent = 'Go again'; }
+
+function loop(t) {
+  const dt = last ? (t - last) / 1000 : 0; last = t;
+  if (S.run && !paused) {
+    S.left -= dt;
+    if (S.phase === 'coach') { stepAt(); if (S.left <= 0 && (!soundOn || aud.paused || aud.ended || !aud.duration)) countdown(); }
+    else if (S.phase === 'work') {
+      const s = Math.ceil(S.left); $('tnum').textContent = mmss(S.left); $('tbar').style.transform = `scaleX(${Math.max(0, S.left / S.total)})`;
+      seg.children[S.i].style.setProperty('--p', 1 - S.left / S.total);
+      if (s <= 3 && s > 0 && s !== S.lastS) { S.lastS = s; $('timer').classList.add('last'); beep(880, .1); vib(40); }
+      if (S.left <= 0) { S.lastS = 0; moveDone(); }
+    } else if (S.phase === 'rest') {
+      const s = Math.ceil(S.left); $('rn').textContent = Math.max(0, s);
+      if (s <= 3 && s > 0 && s !== S.lastS) { S.lastS = s; beep(660, .08, .18); }
+      if (S.left <= 0) { S.lastS = 0; coach(S.i); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- buttons ---------- */
+let paused = false, hideT = null;
+const PP = { pause: '<svg width="28" height="28" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#0a0a0a"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#0a0a0a"/></svg>', play: '<svg width="30" height="30" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0a0a0a"/></svg>' };
+$('pp').innerHTML = PP.pause;
+function showCtl() { document.body.classList.add('ctl-on'); show('ctl', true); clearTimeout(hideT); hideT = setTimeout(() => { show('ctl', false); document.body.classList.remove('ctl-on'); }, 3500); }
+function setPause(on) { paused = on; show('pause', on); $('pp').innerHTML = on ? PP.play : PP.pause; on ? (vA.pause(), aud.pause()) : (vA.play().catch(() => {}), S.phase === 'coach' && soundOn && aud.src && aud.play().catch(() => {})); }
+$('stage').addEventListener('click', e => { if (e.target.closest('button') || S.phase === 'start' || S.phase === 'end') return; $('ctl').classList.contains('on') ? (show('ctl', false), document.body.classList.remove('ctl-on')) : showCtl(); });
+$('pp').onclick = () => { setPause(!paused); showCtl(); };
+$('resume').onclick = () => setPause(false);
+$('quit').onclick = () => { setPause(false); S.run = false; aud.pause(); phase('end'); finish(); };
+$('xBtn').onclick = $('xBtn2').onclick = () => setPause(true);
+const jump = i => { cdT.forEach(clearTimeout); cdT = []; $('count').innerHTML = ''; aud.pause(); if (i >= 0 && i < N) coach(i); showCtl(); };
+$('prev').onclick = () => jump(Math.max(0, S.i - 1));
+$('next').onclick = () => jump(Math.min(N - 1, S.i + 1));
+$('skip').onclick = () => countdown();
+$('restGo').onclick = () => coach(S.i);
+$('restAdd').onclick = () => { S.left += 10; S.total += 10; };
+$('snd').onclick = e => { soundOn = !soundOn; e.target.textContent = soundOn ? 'Sound on' : 'Sound off'; e.target.classList.toggle('on', !soundOn); if (!soundOn) aud.pause(); showCtl(); };
+document.querySelectorAll('.vw [data-v]').forEach(b => b.onclick = () => {
+  const it = items[S.i]; const clip = b.dataset.v === 'me' && it.me ? it.me : it.clip;
+  document.querySelectorAll('.vw [data-v]').forEach(x => x.classList.toggle('on', x === b));
+  setVid(vA, clip, vA.playbackRate); showCtl();
+});
+$('go').onclick = () => {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+  aud.src = items[0].voice; aud.play().then(() => aud.pause()).catch(() => {});   // unlocks the coach's voice on phones
+  $('start').classList.add('off'); document.body.classList.remove('starting'); seg.innerHTML = items.map(() => '<i></i>').join('');
+  coach(0);
+};
+labels(0); setVid(vA, items[0].clip, 1); $('blur').style.backgroundImage = `url(${posterUrl(items[0].clip, 640)})`;
+</script>
+</body>
+</html>
