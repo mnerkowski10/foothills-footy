@@ -51,7 +51,7 @@ def test_gate_then_create_account_and_first_player(open_app, fb):
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
     page.wait_for_selector("#hSow")
-    assert "Hi, Sam" in page.inner_text(".hm-hi")
+    assert "HI, SAM." in page.inner_text(".hb-hi")
     uid = fb.emails["mom@example.com"][1]
     page.wait_for_timeout(300)
     players = fb.players(uid)
@@ -106,7 +106,7 @@ def test_second_phone_signs_in_and_sees_players(open_app, fb):
     b.fill("#acP", "secret1")
     b.click("#acGo")
     b.wait_for_selector("#hSow")
-    assert "Hi, Sam" in b.inner_text(".hm-hi")
+    assert "HI, SAM." in b.inner_text(".hb-hi")
     b.click("[data-tab=progress]")
     txt = b.inner_text("#view")
     assert re.search(r"1\s+Sessions", txt, re.I)
@@ -127,15 +127,15 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     page.click("#whoAdd")
     add_player(page, "Leo")
     page.wait_for_selector("#hSow")
-    assert "Hi, Leo" in page.inner_text(".hm-hi")
-    assert "0 sessions this week" in page.inner_text(".wk")
+    assert "HI, LEO." in page.inner_text(".hb-hi")
+    assert "0 SESSIONS" in page.inner_text(".wk").upper()
     page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "0"
     page.click("#whoBtn")
     page.click("text=Sam")
     page.click("#tabs .tab-home")
-    assert "Hi, Sam" in page.inner_text(".hm-hi")
-    assert "1 session this week" in page.inner_text(".wk")
+    assert "HI, SAM." in page.inner_text(".hb-hi")
+    assert "1 SESSION" in page.inner_text(".wk").upper()
     page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "1"     # day streak
 
@@ -207,7 +207,7 @@ def test_sign_out_and_back(open_app, fb):
     page.fill("#acP", "secret1")
     page.click("#acGo")
     page.wait_for_selector("#hSow")
-    assert "Hi, Sam" in page.inner_text(".hm-hi")
+    assert "HI, SAM." in page.inner_text(".hb-hi")
 
 
 def test_layout_fits_small_and_large(open_app, fb):
@@ -297,39 +297,62 @@ def test_player_is_the_sites_player(open_app, fb):
     page.wait_for_selector("#play", state="detached")
 
 
-def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
+def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_off(open_app, fb):
     page = open_app(fb, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     page.wait_for_selector("#hSow")
-    assert "READY TO TRAIN?" in page.inner_text(".hm-h")
-    assert page.locator(".hero, #hStart, .stats, #hNew, .pl-row").count() == 0   # stats and playlists live on other tabs now
-    assert page.locator(".wk-d span").count() == 7
+    assert "HI, SAM." in page.inner_text(".hb-hi") and page.locator(".hb-band svg.court").count() == 1
+    assert page.locator(".hero, #hStart, .stats, #hNew, .pl-row, #hPick").count() == 0   # stats and playlists live on other tabs
+    assert page.locator(".wk-d span").count() == 7 and page.locator(".sk").count() == 0   # no streak yet: the day circles
     sow = page.inner_text(".sow")
     assert "SKILL OF THE WEEK" in sow.upper() and "0 of 3 times this week" in sow
     name = page.inner_text("#hSow b")
-    assert page.inner_text("#hTrain") == "Train now" and page.inner_text("#hPick") == "Playlists"
+    assert page.inner_text("#hGo") == "Practice it"
+    lo = page.inner_text("#hTrain")
+    assert "START HERE" in lo.upper() and "Week 1: First touches" in lo and "Session 1 of 3" in lo
     assert "week 1" in page.get_attribute("#hTrain", "aria-label")
-    assert page.locator(".hm svg.court").count() == 1                     # court lines behind the top of home
-    t, k = page.locator("#hTrain").bounding_box(), page.locator("#hPick").bounding_box()
-    assert abs(t["y"] - k["y"]) < 2 and t["x"] < k["x"]                   # Train now and Playlists side by side
+    band, tk = page.locator(".hb-band").bounding_box(), page.locator(".tk").bounding_box()
+    assert tk["y"] < band["y"] + band["height"] - 40                        # the ticket sits over the bottom of the band
+    go = page.locator("#hGo").bounding_box()
+    assert go["x"] > tk["x"] + 8 and go["x"] + go["width"] < tk["x"] + tk["width"] - 8   # the button stays inside the ticket
     page.click("#hGo")
     run_session(page)
     page.wait_for_selector(".done")
     page.click("#dHome")
     page.wait_for_selector("#hSow")
-    assert "1 of 3 times this week" in page.inner_text(".sow")
+    assert "1 of 3 times this week" in page.inner_text(".sow") and page.locator(".tk .pips .on").count() == 1
     assert page.inner_text("#hSow b") == name
-    assert page.locator(".wk-d .on").count() == 1 and "1 session this week" in page.inner_text(".wk")
+    assert page.locator(".wk-d .on").count() == 1 and "1 SESSION" in page.inner_text(".wk").upper()
     page.click("#hTrain")
     page.wait_for_selector("#play")
     assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
     page.click("#pX")
     page.click("#qStop")
-    page.wait_for_selector("#hPick")
-    page.click("#hPick")
-    assert "MY PLAYLISTS" in page.inner_text("#view") and page.locator("#hNew").count() == 1
-    assert page.get_attribute("[data-tab=train]", "aria-current") == "page"
-    shot(page, "home-calm")
+    page.wait_for_selector("#hSow")
+    page.click("[data-tab=train]")                                         # a coach playlist becomes where you left off
+    page.click("[data-fav=starter]")
+    page.click("#lGo")
+    run_session(page)
+    page.wait_for_selector(".done")
+    page.click("#dHome")
+    page.wait_for_selector("#hSow")
+    lo = page.inner_text("#hTrain")
+    assert "WHERE YOU LEFT OFF" in lo.upper() and "10-Minute Starter" in lo
+    shot(page, "home-b")
+    assert not page.errors
+
+
+def test_a_streak_takes_the_place_of_the_day_circles(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.wait_for_selector("#hSow")
+    page.evaluate("""() => { const ps = JSON.parse(localStorage.ffsPlayers), p = ps[0], d = new Date(), k = x => x.toISOString().slice(0, 10);
+      p.stats.streak = 3; p.stats.lastDay = k(new Date(d.getTime() - d.getTimezoneOffset() * 6e4)); localStorage.ffsPlayers = JSON.stringify(ps); }""")
+    page.reload()
+    page.wait_for_selector("#hSow")
+    assert page.locator(".sk").count() == 1 and page.locator(".wk-d").count() == 0
+    assert "3-day streak" in page.inner_text(".sk") and page.locator(".sk-d i").count() == 7
+    assert not page.errors
 
 
 def test_light_is_the_default_and_dark_is_a_switch_in_settings(open_app, fb):
@@ -340,7 +363,7 @@ def test_light_is_the_default_and_dark_is_a_switch_in_settings(open_app, fb):
     assert theme() == "light"
     bg = lambda sel: page.eval_on_selector(sel, "e => getComputedStyle(e).backgroundColor")
     assert bg("body") == "rgb(239, 239, 236)" and "10, 10, 10" in bg(".top")     # gray middle, black header
-    assert page.eval_on_selector(".hm-h", "e => getComputedStyle(e).color") == "rgb(10, 10, 10)"   # black heading
+    assert page.eval_on_selector("#hSow b", "e => getComputedStyle(e).color") == "rgb(10, 10, 10)"   # black text on the white card
     page.click("[data-tab=settings]")
     assert "Screen colors" in page.inner_text("#view") and "It only changes this phone." in page.inner_text("#view")
     assert page.get_attribute("#sTheme [data-th=light]", "aria-pressed") == "true"
@@ -590,12 +613,16 @@ def test_tabs_are_train_skills_progress_settings(open_app, fb):
     assert page.locator("#tabs button").all_inner_texts()[:2] == ["Train", "Skills"]
     page.click("[data-tab=train]")                                        # the plan, my playlists and Coach's playlists
     view = page.inner_text("#view")
-    assert "4-WEEK PLAN" in view and "MY PLAYLISTS" in view and "COACH PLAYLISTS" in view and page.locator("[data-mv]").count() == 0
+    assert "WEEKLY PLAN" in view and "MY PLAYLISTS" in view and "COACH PLAYLISTS" in view and page.locator("[data-mv]").count() == 0
     assert page.locator("[data-wk]").count() == 4 and "UP NEXT" in page.inner_text("[data-wk='1']").upper()
     page.click("[data-wk='1']")
     assert "FIRST TOUCHES" in page.inner_text(".h") and page.locator("#lGo").is_visible()
     page.click("#lBack")
     page.wait_for_selector("[data-wk]")
+    rows = page.locator(".pl-row.sh")                                     # three swipe rows: weekly plan, my playlists, coach playlists
+    assert rows.count() == 3 and page.locator(".pl-row.sh [data-fav]").count() == 6
+    w = [page.locator(f"[data-wk='{n}']").bounding_box() for n in (1, 2)]
+    assert abs(w[0]["y"] - w[1]["y"]) < 2 and w[1]["x"] > w[0]["x"]
     page.click("[data-tab=skills]")                                       # the move library
     assert "SKILL LIBRARY" in page.inner_text("#view") and page.locator("[data-mv]").count() == 22
     assert page.locator("[data-wk], [data-fav], #hNew").count() == 0
@@ -629,4 +656,22 @@ def test_button_text_stays_on_one_line_on_a_small_phone(open_app, fb):
     page.wait_for_selector(".done")
     assert page.evaluate(ONE_LINE) == [], "done"
     shot(page, "one-line-done")
+    assert not page.errors
+
+
+def test_rest_times_fit_on_one_row_and_the_skills_icon_is_a_ball(open_app, fb):
+    page = open_app(fb, w=360, h=740, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("[data-tab=settings]")
+    page.wait_for_selector("#sRest")
+    chips = page.locator("#sRest button")
+    assert chips.all_inner_texts() == ["5 sec", "10 sec", "20 sec"]
+    tops = {round(b["y"]) for b in (chips.nth(i).bounding_box() for i in range(3))}
+    assert len(tops) == 1, "the three rest times sit on one row"
+    assert chips.nth(1).get_attribute("aria-label") == "10 seconds"
+    page.click("#sRest [data-r='10']")
+    assert page.locator("#sRest [data-r='10']").get_attribute("aria-pressed") == "true"
+    # the ball icon has filled patches
+    assert page.locator("[data-tab=skills] svg .fl").count() == 1
+    shot(page, "rest-times-one-row")
     assert not page.errors

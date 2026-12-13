@@ -345,7 +345,7 @@ const SVG = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="t
 const COURT = `<svg class="court" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g transform="rotate(-24 290 64)"><rect x="107" y="-300" width="366" height="660" rx="6"/><path d="M107 64H473"/><circle cx="290" cy="64" r="62"/><circle class="spot" cx="290" cy="64" r="4"/><path d="M190 360v-40a100 100 0 0 1 200 0v40"/></g></svg>`;   // tilted so no line sits under the greeting
 
 const BICON = {   // simple lime outline icons, in place of emoji
-  ball: '<circle cx="12" cy="12" r="9"/><path d="m12 7.6 4.2 3-1.6 4.9H9.4l-1.6-4.9z"/>',
+  ball: '<circle cx="12" cy="12" r="9"/><path class="fl" d="M12.0 9.0 14.9 11.1 13.8 14.4 10.2 14.4 9.1 11.1z M12.0 6.7 8.5 4.1 8.6 3.9 9.0 3.7 9.7 3.5 10.5 3.3 11.2 3.2 12.0 3.2 12.8 3.2 13.5 3.3 14.3 3.5 15.0 3.7 15.4 3.9 15.5 4.1z M17.0 10.4 18.4 6.2 18.6 6.2 18.7 6.3 19.2 7.0 19.6 7.6 20.0 8.3 20.3 9.0 20.5 9.7 20.7 10.5 20.8 11.2 20.8 12.0 20.8 12.8 20.8 12.8 20.6 12.9z M15.1 16.3 19.5 16.3 19.5 16.5 19.2 17.0 18.7 17.7 18.2 18.2 17.7 18.7 17.0 19.2 16.4 19.6 15.7 20.0 15.0 20.3 14.3 20.5 14.0 20.6 13.8 20.4z M8.9 16.3 10.2 20.4 10.0 20.6 9.7 20.5 9.0 20.3 8.3 20.0 7.6 19.6 7.0 19.2 6.3 18.7 5.8 18.2 5.3 17.7 4.8 17.0 4.5 16.5 4.5 16.3z M7.0 10.4 3.4 12.9 3.2 12.8 3.2 12.8 3.2 12.0 3.2 11.2 3.3 10.5 3.5 9.7 3.7 9.0 4.0 8.3 4.4 7.6 4.8 7.0 5.3 6.3 5.4 6.2 5.6 6.2z"/><path d="M12.0 9.0L12.0 6.7 M14.9 11.1L17.0 10.4 M13.8 14.4L15.1 16.3 M10.2 14.4L8.9 16.3 M9.1 11.1L7.0 10.4"/>',   // soccer ball: filled patches so it reads as a ball, not a wheel
   flame: '<path d="M12 22c3.9 0 7-2.8 7-6.6 0-3.7-2.4-5.6-4-8.5-.6 2-1.6 3.2-3 3.9.1-3.3-1.4-6.3-4-8.3.4 3.9-3 6.8-3 12.9C5 19.2 8.1 22 12 22z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M9 21h6M10 17h4l.5 4h-5z"/>',
   calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -366,25 +366,44 @@ function trainNow(p) {   // the big button: the next 4-week plan session, or a c
   return { week: 0, sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } };
 }
 
+function leftOff(p) {   // the last playlist or plan session they ran, ready to pick back up
+  const r = p.recent.find(x => x.kind === 'plan' || x.kind === 'fav' || x.kind === 'mine');
+  const cover = it => posterUrl(vOf(it.id, it.v).c, 320), k = r ? 'Where you left off' : 'Start here';
+  if (r && r.kind === 'fav') { const f = FAVS.find(x => x.id === r.ref);
+    if (f) return { k, name: f.name, sub: 'Coach playlist · ' + f.items.length + ' moves · ' + sessMins(f.items) + ' min', cover: cover(f.items[0]), aria: f.name, sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } }; }
+  if (r && r.kind === 'mine') { const pl = p.playlists.find(x => x.id === r.ref);
+    if (pl && pl.items.length) return { k, name: pl.name, sub: 'My playlist · ' + pl.items.length + ' move' + (pl.items.length === 1 ? '' : 's') + ' · ' + fmt(plSecs(pl)), cover: cover(pl.items[0]), aria: pl.name,
+      sess: { kind: 'mine', ref: pl.id, name: pl.name, items: pl.items.map(it => ({ ...it })) } }; }
+  const tr = trainNow(p), w = tr.week ? PLAN[tr.week - 1] : null, it = tr.sess.items;
+  return { k, name: tr.sess.name, sub: (w ? 'Session ' + (Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES - 1) + 1) + ' of ' + PLAN_TIMES + ' · ' : '') + it.length + ' moves · ' + sessMins(it) + ' min',
+    cover: cover(it[0]), aria: w ? 'week ' + w.n + ' of the plan, ' + w.title : tr.sess.name, sess: tr.sess };
+}
+
 function home() {
-  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), tr = trainNow(p);
-  V(`<section class="hm">${COURT}
-    <p class="hm-hi">Hi, ${esc(p.name)}</p>
-    <h1 class="h hm-h">READY TO <span class="lime">TRAIN?</span></h1>
-    <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}. Open the move">
-      <span class="sow-im" style="background-image:url('${posterUrl(v.c, 640)}')"><span class="sow-k">Skill of the week</span></span>
-      <span class="sow-tx"><b>${esc(m.name.toUpperCase())}</b><small>${n} of ${SKILL_WEEK_GOAL} times this week</small></span></button>
-      <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
-    <div class="wk"><div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}"><i></i>${'MTWTFSS'[i]}</span>`).join('')}</div>
-      <p><b>${wk}</b> session${wk === 1 ? '' : 's'} this week</p></div>
-    <div class="hm-go"><button class="btn main big" id="hTrain" aria-label="Train now${tr.week ? ': week ' + tr.week + ' of the plan' : ''}">${ICON.play}<span>Train now</span></button>
-      <button class="btn big" id="hPick">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}<span>Playlists</span></button></div>
+  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), sk = streakNow(p), lo = leftOff(p);
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  V(`<section class="hb">
+    <div class="hb-band">${COURT}<p class="hb-d">${today}</p><h1 class="h hb-hi">HI, ${esc(p.name.toUpperCase())}.</h1><p class="hb-s">Ready to train?</p></div>
+    <div class="tk sow"><button class="tk-top" id="hSow" aria-label="Skill of the week: ${esc(m.name)}. Open the move">
+      <span class="tk-im" style="background-image:url('${posterUrl(v.c, 640)}')"></span>
+      <span class="tk-tx"><span class="tk-k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b>
+        <small>Coach’s challenge: ${n} of ${SKILL_WEEK_GOAL} times this week</small>
+        <span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></span></button>
+      <div class="tk-cut" aria-hidden="true"></div>
+      <button class="btn main big tk-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}<span>Practice it</span></button></div>
+    ${sk >= 2 ? `<div class="wk sk card"><span class="sk-i">${SVG(BICON.flame)}</span><span class="sk-tx"><b>${sk}-day streak</b><small>${wk} session${wk === 1 ? '' : 's'} this week</small></span>
+      <span class="sk-d" aria-hidden="true">${weekDays(p).map(d => `<i class="${d.on ? 'on' : ''}"></i>`).join('')}</span></div>`
+    : `<div class="wk"><div class="wk-h"><span>This week</span><span><b>${wk}</b> session${wk === 1 ? '' : 's'}</span></div>
+      <div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}">${'MTWTFSS'[i]}<i>${d.on ? SVG(BICON.check) : ''}</i></span>`).join('')}</div></div>`}
+    <button class="lo" id="hTrain" aria-label="${esc(lo.k)}: ${esc(lo.aria)}. Start">
+      <span class="lo-im" style="background-image:url('${lo.cover}')"></span>
+      <span class="lo-tx"><small>${esc(lo.k)}</small><b>${esc(lo.name)}</b><span>${esc(lo.sub)}</span></span>
+      <span class="lo-go">${ICON.play}</span></button>
   </section>`);
   const sowQ = SKILL_WEEKS.map(([id, v]) => ({ id, v }));
   $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
   $('#hGo').onclick = () => startSession({ kind: 'move', ref: s.id + ':' + s.v, name: m.name, items: [{ id: s.id, v: s.v, secs: 60 }] });
-  $('#hTrain').onclick = () => startSession(tr.sess);
-  $('#hPick').onclick = () => { TAB = 'train'; route(); };
+  $('#hTrain').onclick = () => startSession(lo.sess);
 }
 
 function listView(f) {   // a coach playlist or a plan week, before you start
@@ -401,20 +420,21 @@ function listView(f) {   // a coach playlist or a plan week, before you start
   $('#view').querySelectorAll('[data-mv]').forEach(b => b.onclick = () => moveView(b.dataset.mv, +b.dataset.v, () => listView(f), f.items, isWeek ? 'Week ' + f.n : f.name));
 }
 
-function trainView() {   // everything you can press play on: the 4-week plan, your playlists, Coach's playlists
+function trainView() {   // everything you can press play on, in swipe rows: the weekly plan, your playlists, Coach's playlists
   const p = cur(), next = planWeek(p), cover = it => posterUrl(vOf(it.id, it.v).c, 320);
+  const head = t => `<h2 class="sh-t">${t}</h2>`;
   V(`<h1 class="h">LET’S <span class="lime">TRAIN</span></h1>
-    <h2 class="sec-t">4-WEEK PLAN</h2><p class="sub">10 minutes, 3 times a week. Do each week ${PLAN_TIMES} times, then move up.</p>
-    <div class="pl-row" id="tWeeks">${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES), up = next && next.n === w.n;
-      return `<button class="pl-card wk-card${up ? ' up' : ''}" data-wk="${w.n}"><span class="pl-cv" style="background-image:url('${cover(w.items[0])}')"><span class="wk-k">Week ${w.n}${up ? ' · Up next' : d >= PLAN_TIMES ? ' · Done' : ''}</span></span>
+    ${head('WEEKLY PLAN')}
+    <div class="pl-row sh" id="tWeeks">${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES), up = next && next.n === w.n;
+      return `<button class="sh-c wk-card${up ? ' up' : ''}" data-wk="${w.n}"><span class="sh-cv" style="background-image:url('${cover(w.items[0])}')"><span class="sh-tag${up ? ' lime' : ''}">Week ${w.n}${up ? ' · Up next' : d >= PLAN_TIMES ? ' · Done' : ''}</span></span>
         <b>${esc(w.title)}</b><span class="pips">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</span></button>`; }).join('')}</div>
-    <h2 class="sec-t">MY PLAYLISTS</h2>
-    <div class="pl-row">${p.playlists.map(pl => `<button class="pl-card" data-my="${pl.id}"><span class="pl-cv"${pl.items[0] ? ` style="background-image:url('${cover(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
-      <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}
-      ${p.playlists.length < PL_MAX ? `<button class="pl-card pl-new" id="hNew"><span class="pl-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}</div>
-    <h2 class="sec-t">COACH PLAYLISTS</h2>
-    <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${cover(f.items[0])}">
-      <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>`);
+    ${head('MY PLAYLISTS')}
+    <div class="pl-row sh">${p.playlists.length < PL_MAX ? `<button class="sh-c sh-new" id="hNew"><span class="sh-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}
+      ${p.playlists.map(pl => `<button class="sh-c" data-my="${pl.id}"><span class="sh-cv"${pl.items[0] ? ` style="background-image:url('${cover(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
+      <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}</div>
+    ${head('COACH PLAYLISTS')}
+    <div class="pl-row sh">${FAVS.map(f => `<button class="sh-c" data-fav="${f.id}"><span class="sh-cv" style="background-image:url('${cover(f.items[0])}')"><span class="sh-tag lv ${esc(f.level)}">${esc(f.level)}</span></span>
+      <b>${esc(f.name)}</b><small>${f.items.length} moves · ${sessMins(f.items)} min</small></button>`).join('')}</div>`);
   const up = $('#tWeeks .up'), row = $('#tWeeks'); if (up) row.scrollLeft = Math.max(0, up.getBoundingClientRect().left - row.getBoundingClientRect().left - 16);
   $('#view').querySelectorAll('[data-wk]').forEach(b => b.onclick = () => listView(PLAN[b.dataset.wk - 1]));
   $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
@@ -761,7 +781,7 @@ function settingsView() {
       <button class="item" id="sAdd"><span class="dot" style="--c:#0a0a0a;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>
     <h2 class="sec-t">SESSIONS</h2>
     <div class="card">
-      <div><b>Rest between moves</b><small class="hint">Used when Coach’s instructions are off in the player.</small><div class="chips" id="sRest">${[5, 10, 20].map(n => `<button data-r="${n}" aria-pressed="${S.set.rest === n}">${n} seconds</button>`).join('')}</div></div>
+      <div><b>Rest between moves</b><small class="hint">Used when Coach’s instructions are off in the player.</small><div class="chips one" id="sRest">${[5, 10, 20].map(n => `<button data-r="${n}" aria-pressed="${S.set.rest === n}" aria-label="${n} seconds">${n} sec</button>`).join('')}</div></div>
     </div>
     <h2 class="sec-t">ACCOUNT</h2>
     <div class="card">${hasAccount()
