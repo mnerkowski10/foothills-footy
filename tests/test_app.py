@@ -401,3 +401,40 @@ def test_player_makes_and_edits_their_own_playlist(open_app, fb):
     page.wait_for_selector("#hNew")
     assert page.locator("[data-my]").count() == 0
     assert not page.errors
+
+
+def test_plus_on_every_move_adds_it_to_a_playlist(open_app, fb):
+    page = open_app(fb, w=390, h=844, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    html = page.evaluate("document.documentElement.outerHTML")
+    assert 'class="field"' in html                                        # court lines on the loading screen
+    assert "ffc-logo-341c823e.svg" in page.get_attribute(".top-logo", "src")   # the site's logo up top
+    add_player(page, "Sam")
+    page.click("[data-tab=moves]")
+    assert page.locator("[data-add]").count() == page.locator("[data-mv]").count() == 22
+    # no playlists yet: the + starts one with this move
+    page.click("[data-add=croqueta]")
+    page.click("#atNew")
+    assert page.input_value("#plN") == "Sam’s playlist"
+    page.click("#plNext")
+    page.wait_for_selector("#sheet", state="hidden")
+    # then the + offers that playlist
+    page.click("[data-add=toe-taps]")
+    assert "1 move" in page.inner_text("[data-to]")
+    page.click("[data-to]")
+    shot(page, "moves-plus")
+    # and the move page has a + too
+    page.click("[data-mv=pull-back]")
+    page.click("#mLv [data-i='1']")
+    page.click("#mAdd")
+    assert "Medium level" in page.inner_text("#sheetBody")
+    page.click("[data-to]")
+    pls = page.evaluate("window.__ffs.S.players[0].playlists")
+    assert len(pls) == 1 and [(i["id"], i["v"]) for i in pls[0]["items"]] == [("croqueta", 0), ("toe-taps", 0), ("pull-back", 1)]
+    assert not page.errors
+
+
+def test_gate_has_court_lines(open_app, fb):
+    page = open_app(fb)
+    page.wait_for_selector("#gMake")
+    assert page.locator(".gate .field").count() == 1
+    shot(page, "gate-field")
