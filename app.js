@@ -494,17 +494,19 @@ function moveView(id, vi, back, queue, ctx) {   // one move, laid out like the c
     const vid = $('#mVid'), go = i => { voice.stop(); id = queue[i].id; vi = queue[i].v; draw(); };
     vid.playbackRate = speed;
     const sync = () => {
+      if (!vid.isConnected) return;   // the page has moved on; a removed video still fires pause
       const on = !vid.paused; $('#mTap').classList.toggle('paused', !on);
       for (const b of [$('#mPlay'), $('#mMPlay')]) { b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
     };
     const toggle = () => { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); };
     vid.addEventListener('play', sync); vid.addEventListener('pause', sync);
     vid.addEventListener('timeupdate', () => {
+      if (!vid.isConnected) return;
       const d = vid.duration || 0, t = vid.currentTime || 0;
       $('#mTime').textContent = fmt(Math.floor(t)) + ' / ' + fmt(Math.round(d));
       const f = $('#mFill'); if (f) f.style.width = (d ? t / d * 100 : 0) + '%';
     });
-    vid.addEventListener('loadedmetadata', () => { $('#mTime').textContent = '0:00 / ' + fmt(Math.round(vid.duration || 0)); });
+    vid.addEventListener('loadedmetadata', () => { if (vid.isConnected) $('#mTime').textContent = '0:00 / ' + fmt(Math.round(vid.duration || 0)); });
     $('#mTap').onclick = e => { if (!e.target.closest('button')) toggle(); };
     $('#mPlay').onclick = toggle; $('#mMPlay').onclick = toggle;
     $('#mPrev').onclick = () => go(qi - 1);

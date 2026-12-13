@@ -591,7 +591,7 @@ def test_tabs_are_train_skills_progress_settings(open_app, fb):
     page.click("[data-tab=train]")                                        # the plan, my playlists and Coach's playlists
     view = page.inner_text("#view")
     assert "4-WEEK PLAN" in view and "MY PLAYLISTS" in view and "COACH PLAYLISTS" in view and page.locator("[data-mv]").count() == 0
-    assert page.locator("[data-wk]").count() == 4 and "Up next" in page.inner_text("[data-wk='1']")
+    assert page.locator("[data-wk]").count() == 4 and "UP NEXT" in page.inner_text("[data-wk='1']").upper()
     page.click("[data-wk='1']")
     assert "FIRST TOUCHES" in page.inner_text(".h") and page.locator("#lGo").is_visible()
     page.click("#lBack")
