@@ -50,7 +50,7 @@ def test_gate_then_create_account_and_first_player(open_app, fb):
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
     page.wait_for_selector("#hSow")
-    assert "SAM" in page.inner_text(".h")
+    assert "Hi, Sam" in page.inner_text(".hm-hi")
     uid = fb.emails["mom@example.com"][1]
     page.wait_for_timeout(300)
     players = fb.players(uid)
@@ -104,7 +104,7 @@ def test_second_phone_signs_in_and_sees_players(open_app, fb):
     b.fill("#acP", "secret1")
     b.click("#acGo")
     b.wait_for_selector("#hSow")
-    assert "SAM" in b.inner_text(".h")
+    assert "Hi, Sam" in b.inner_text(".hm-hi")
     b.click("[data-tab=progress]")
     txt = b.inner_text("#view")
     assert re.search(r"1\s+Sessions", txt, re.I)
@@ -116,6 +116,7 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     create_account(page)
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
+    page.click("[data-tab=moves]")                                       # coach playlists sit on Moves
     page.click("[data-fav=first-touches]")
     page.click("#lGo")
     run_session(page)
@@ -124,11 +125,16 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     page.click("#whoAdd")
     add_player(page, "Leo")
     page.wait_for_selector("#hSow")
-    assert "LEO" in page.inner_text(".h")
+    assert "Hi, Leo" in page.inner_text(".hm-hi")
+    assert "0 sessions this week" in page.inner_text(".wk")
+    page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "0"
     page.click("#whoBtn")
     page.click("text=Sam")
-    assert "SAM" in page.inner_text(".h")
+    page.click("#tabs .tab-home")
+    assert "Hi, Sam" in page.inner_text(".hm-hi")
+    assert "1 session this week" in page.inner_text(".wk")
+    page.click("[data-tab=progress]")
     assert page.inner_text(".stat b >> nth=0") == "1"     # day streak
 
 
@@ -199,7 +205,7 @@ def test_sign_out_and_back(open_app, fb):
     page.fill("#acP", "secret1")
     page.click("#acGo")
     page.wait_for_selector("#hSow")
-    assert "SAM" in page.inner_text(".h")
+    assert "Hi, Sam" in page.inner_text(".hm-hi")
 
 
 def test_layout_fits_small_and_large(open_app, fb):
@@ -236,50 +242,111 @@ def test_player_has_back_sound_close_and_full_video(open_app, fb):
     add_player(page)
     start_week(page)
     page.wait_for_selector("#play #pStart")
-    for b in ("#pBack", "#pSnd", "#pX"):
+    for b in ("#pBack", "#pSnd", "#pX", "#pVid", "#pPrev", "#pPlay", "#pSkip", "#pSpd", "#pFs"):
         assert page.locator(b).is_visible()
-    assert page.locator(".ctrls, #pNext, #pPause").count() == 0           # no button bar at the bottom
+    # video and steps together, like the site's player: no separate "First up" screen
+    assert page.locator("#pSteps .steps li").count() >= 1 and page.locator("#pReady").is_visible()
+    assert "Week 1 · 1 of 10" in page.inner_text(".play-ctx")
+    assert page.inner_text("#pLbl").upper() == "STARTS IN" and page.locator("#pPrev").is_disabled()
+    assert "First up" not in page.inner_text("#play")
     assert page.evaluate("window.__ffs.S.set.voice") is True
     page.click("#pSnd")
     assert page.evaluate("window.__ffs.S.set.voice") is False
     assert page.get_attribute("#pSnd", "aria-pressed") == "false"
     skip_rest(page)
-    page.wait_for_selector("#pVid", timeout=10000)
+    page.wait_for_function("window.__ffs.P.phase === 'work'", timeout=10000)
+    assert page.inner_text("#pLbl").upper() == "TIME LEFT" and page.locator("#pReady").is_hidden() and page.locator("#pStart").count() == 0
+    assert "/ 1:00" in page.inner_text("#pTime")
     box = page.locator("#pVid").bounding_box()
-    assert box["height"] > 0.5 * page.viewport_size["height"]           # the video gets most of the screen
+    assert box["height"] > 0.45 * page.viewport_size["height"]          # a big video, with the steps under it
     # the footer tabs stay hidden under the player
     assert page.evaluate("document.querySelector('#play').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
     page.click("#pTap")
     assert page.evaluate("window.__ffs.P.paused") is True
     page.click("#pTap")
     assert page.evaluate("window.__ffs.P.paused") is False
+    page.click("#pPlay")
+    assert page.evaluate("window.__ffs.P.paused") is True and page.get_attribute("#pPlay", "aria-label") == "Play"
+    page.click("#pPlay")
     shot(page, "player")
-    page.click("#pBack")
+    page.click("#pPrev")
     page.wait_for_selector("#pStart")
-    page.click("#pX")
+    page.click("[data-pq='2']")                                          # jump to a move in Up next
+    assert page.evaluate("window.__ffs.P.i") == 2 and "1 of 10" not in page.inner_text(".play-ctx")
+    page.click("#pBack")                                                 # back asks before stopping
+    page.wait_for_selector("#qStop")
     page.click("#qStop")
 
 
-def test_home_pins_the_skill_of_the_week(open_app, fb):
+def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
     page = open_app(fb, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     page.wait_for_selector("#hSow")
-    assert page.locator(".hm-top svg.court").count() == 1                 # court lines behind the greeting
-    assert page.locator(".hero, #hStart").count() == 0                    # no fixed "Week 1 of 4" card
-    assert page.locator(".hm-top .btn.big").count() == 0 and page.locator(".sow #hGo").is_visible()   # small play button on the card
-    sow = page.inner_text("#hSow")
-    assert "SKILL OF THE WEEK" in sow.upper() and "Picked by Coach" in sow and "0/3 this week" in sow
-    name = page.evaluate("(() => { const s = document.querySelector('#hSow b').textContent; return s; })()")
+    assert "READY TO TRAIN?" in page.inner_text(".hm-h")
+    assert page.locator(".hero, #hStart, .stats, #hNew, .pl-row").count() == 0   # stats and playlists live on other tabs now
+    assert page.locator(".wk-d span").count() == 7
+    sow = page.inner_text(".sow")
+    assert "SKILL OF THE WEEK" in sow.upper() and "0 of 3 times this week" in sow
+    name = page.inner_text("#hSow b")
+    assert "Train now · Week 1" in page.inner_text("#hTrain")
     page.click("#hGo")
     run_session(page)
     page.wait_for_selector(".done")
     page.click("#dHome")
     page.wait_for_selector("#hSow")
-    assert "1/3 this week" in page.inner_text("#hSow")
+    assert "1 of 3 times this week" in page.inner_text(".sow")
     assert page.inner_text("#hSow b") == name
-    page.click("#hPlan")
-    assert "4-WEEK" in page.inner_text(".h")
-    shot(page, "home-sotw")
+    assert page.locator(".wk-d .on").count() == 1 and "1 session this week" in page.inner_text(".wk")
+    page.click("#hTrain")
+    page.wait_for_selector("#play")
+    assert "Week 1" in page.inner_text(".play-ctx")
+    page.click("#pX")
+    page.click("#qStop")
+    page.wait_for_selector("#hPick")
+    page.click("#hPick")
+    assert "MY PLAYLISTS" in page.inner_text("#view") and page.locator("#hNew").count() == 1
+    shot(page, "home-calm")
+
+
+def test_light_is_the_default_and_dark_is_a_switch_in_settings(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.wait_for_selector("#hSow")
+    theme = lambda: page.evaluate("document.documentElement.dataset.theme")
+    assert theme() == "light"
+    bg = lambda sel: page.eval_on_selector(sel, "e => getComputedStyle(e).backgroundColor")
+    assert bg("body") == "rgb(239, 239, 236)" and "10, 10, 10" in bg(".top")     # gray middle, black header
+    assert page.eval_on_selector(".hm-h", "e => getComputedStyle(e).color") == "rgb(10, 10, 10)"   # black heading
+    page.click("[data-tab=settings]")
+    assert "Screen colors" in page.inner_text("#view") and "It only changes this phone." in page.inner_text("#view")
+    assert page.get_attribute("#sTheme [data-th=light]", "aria-pressed") == "true"
+    page.click("#sTheme [data-th=dark]")
+    assert theme() == "dark" and page.get_attribute("#sTheme [data-th=dark]", "aria-pressed") == "true"
+    assert bg("body") == "rgb(10, 10, 10)"
+    assert page.evaluate("localStorage.getItem('ffsTheme')") == '"dark"'
+    page.reload()
+    page.wait_for_selector("#hSow")
+    assert theme() == "dark"
+    shot(page, "home-dark")
+    assert not page.errors
+
+
+def test_no_emoji_anywhere(open_app, fb):
+    page = open_app(fb, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    emoji = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\uFE0F]")
+    for tab in ("home", "plan", "moves", "progress", "settings"):
+        page.click(f"[data-tab={tab}]") if tab != "home" else page.click("#tabs .tab-home")
+        assert not emoji.search(page.inner_text("#view")), tab
+    page.click("[data-tab=progress]")
+    assert page.locator(".badge .bi svg").count() == 9 and page.locator(".badge .e").count() == 0
+    page.click("#tabs .tab-home")
+    page.click("#hGo")
+    run_session(page)
+    page.wait_for_selector(".done")
+    assert page.locator(".done-ok svg").count() == 1 and not emoji.search(page.inner_text(".done"))
+    assert page.locator(".done .badge.got .bi svg").count() >= 1              # First session badge, as a lime icon
+    shot(page, "done")
 
 
 def test_move_page_h1_layout(open_app, fb):
@@ -323,8 +390,10 @@ def test_player_makes_and_edits_their_own_playlist(open_app, fb):
     create_account(page)
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
+    page.click("[data-tab=moves]")                                       # my playlists sit at the top of Moves
     page.wait_for_selector("#hNew")
     assert "MY PLAYLISTS" in page.inner_text("#view")
+    assert page.locator("[data-my], #hNew").first.bounding_box()["y"] < page.locator("[data-mv]").first.bounding_box()["y"]
     # new playlist: name it, then tick moves from the library
     page.click("#hNew")
     assert page.input_value("#plN") == "Sam’s playlist"

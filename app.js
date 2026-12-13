@@ -32,6 +32,8 @@ const S = {
   cur: lsGet('ffsCur', null),
   set: Object.assign({ voice: true, rest: 10 }, lsGet('ffsSet', {})),
 };
+S.theme = lsGet('ffsTheme', 'light') === 'dark' ? 'dark' : 'light';
+const setTheme = t => { document.documentElement.dataset.theme = t; };
 const saveAll = () => { lsSet('ffsAuth', S.auth); lsSet('ffsLocal', S.local); lsSet('ffsPlayers', S.players); lsSet('ffsCur', S.cur); lsSet('ffsSet', S.set); };
 const cur = () => S.players.find(p => p.id === S.cur) || null;
 const signedIn = () => !!(S.auth && S.auth.uid);
@@ -183,7 +185,7 @@ async function accountGo(mode) {
       if (signedIn() && !hasAccount()) body.idToken = await FB.token();
       FB.keep(await FB.idt('signUp', body), email);
       S.players.forEach(p => { p.dirty = true; });
-      saveAll(); sheetClose(); toast('Account created ✓');
+      saveAll(); sheetClose(); toast('Account created');
       await pushDirty();
     } else {
       const prev = S.auth && S.auth.uid;
@@ -192,7 +194,7 @@ async function accountGo(mode) {
       if (prev !== S.auth.uid) { S.players = []; S.cur = null; }
       await pullPlayers();
       if (!S.players.length && keepLocal.length) { keepLocal.forEach(p => { p.dirty = true; }); S.players = keepLocal; S.cur = keepLocal[0].id; saveAll(); await pushDirty(); }
-      sheetClose(); toast('Signed in ✓');
+      sheetClose(); toast('Signed in');
     }
     route();
   } catch (e) { accNote(accMsg(e)); } finally { const g = $('#acGo'); if (g) busy(g, false); }
@@ -237,8 +239,8 @@ function whoSheet() {
   sheet(`<h2>Who’s practicing?</h2><div class="list">${S.players.map(p => `
       <button class="item" data-pick="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span>
       <span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} session${p.stats.sessions === 1 ? '' : 's'} · ${streakNow(p)}-day streak</small></span>
-      ${p.id === S.cur ? '<span class="go">✓</span>' : ''}</button>`).join('')}
-    <button class="item" id="whoAdd"><span class="dot" style="--c:#262626;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>`);
+      ${p.id === S.cur ? `<span class="go">${SVG(BICON.check)}</span>` : ''}</button>`).join('')}
+    <button class="item" id="whoAdd"><span class="dot" style="--c:#0a0a0a;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>`);
   $('#sheetBody').onclick = e => {
     const b = e.target.closest('[data-pick]');
     if (b) { S.cur = b.dataset.pick; saveAll(); sheetClose(); route(); return; }
@@ -272,7 +274,8 @@ $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { T
 const V = (html, keep) => { const y = scrollY; $('#view').innerHTML = html; window.scrollTo(0, keep ? y : 0); };
 
 function route() {
-  if (!signedIn() && !S.local) return gate();
+  if (!signedIn() && !S.local) { setTheme('dark'); return gate(); }   // the opening screens stay black with the court lines
+  setTheme(S.theme);
   if (!S.players.length) return firstPlayer();
   if (!cur()) { S.cur = S.players[0].id; saveAll(); }
   chrome(true);
@@ -316,41 +319,47 @@ const sowDone = (p, s) => p.recent.filter(r => r.day >= s.mon && r.kind === 'mov
 const SVG = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const COURT = `<svg class="court" viewBox="0 0 390 430" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g transform="rotate(-24 290 64)"><rect x="107" y="-300" width="366" height="660" rx="6"/><path d="M107 64H473"/><circle cx="290" cy="64" r="62"/><circle class="spot" cx="290" cy="64" r="4"/><path d="M190 360v-40a100 100 0 0 1 200 0v40"/></g></svg>`;   // tilted so no line sits under the greeting
 
+const BICON = {   // simple lime outline icons, in place of emoji
+  ball: '<circle cx="12" cy="12" r="9"/><path d="m12 7.6 4.2 3-1.6 4.9H9.4l-1.6-4.9z"/>',
+  flame: '<path d="M12 22c3.9 0 7-2.8 7-6.6 0-3.7-2.4-5.6-4-8.5-.6 2-1.6 3.2-3 3.9.1-3.3-1.4-6.3-4-8.3.4 3.9-3 6.8-3 12.9C5 19.2 8.1 22 12 22z"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v4M9 21h6M10 17h4l.5 4h-5z"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  star: '<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4l-5.6 2.9 1.1-6.2L3 9.7l6.2-.9z"/>',
+  watch: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.5 2M10 2.5h4M12 2.5V6"/>',
+  flag: '<path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/>',
+  award: '<circle cx="12" cy="9" r="6"/><path d="m8.6 13.9-1.6 7.1 5-2.9 5 2.9-1.6-7.1"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+};
+const badgeTile = (b, got) => `<div class="badge ${got ? 'got' : ''}"><span class="bi">${SVG(BICON[b.icon] || BICON.award)}</span>${esc(b.name)}</div>`;
+const weekDays = p => { const mon = monday(), t = dayKey(); return Array.from({ length: 7 }, (_, i) => { const d = dayAdd(mon, i); return { d, on: p.recent.some(r => r.day === d), t: d === t }; }); };
+const thisWeek = p => { const mon = monday(); return p.recent.filter(r => r.day >= mon).length; };
+function trainNow(p) {   // the big button: the next 4-week plan session, or a coach playlist once the plan is done
+  const w = planWeek(p);
+  if (w) return { label: 'Train now · Week ' + w.n, sess: { kind: 'plan', ref: 'w' + w.n, name: 'Week ' + w.n + ': ' + w.title, items: w.items } };
+  const f = FAVS[0];
+  return { label: 'Train now', sess: { kind: 'fav', ref: f.id, name: f.name, items: f.items } };
+}
+
 function home() {
-  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), w = planWeek(p), st = streakNow(p);
-  const goTo = id => posterUrl(vOf(id.id, id.v).c, 320);
-  V(`<section class="hm-top">${COURT}<div class="hm-in">
-    <h1 class="h hm-hi">HI, <span class="lime">${esc(p.name.toUpperCase())}</span>!</h1>
-    <p class="sub hm-sub">${st > 1 ? `${st}-day streak. Keep it going!` : p.stats.sessions ? 'Ready to practice?' : 'Let’s get on the ball!'}</p>
-    <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}">
-      <span class="sow-im" style="background-image:url('${posterUrl(v.c, 320)}')"><i>${SVG('<path d="M12 17v5M9 10.8V4h6v6.8l3 3.2H6z"/>')}</i></span>
-      <span class="sow-tx"><span class="k">Skill of the week</span><b>${esc(m.name.toUpperCase())}</b><small>Picked by Coach · ${shortDay(s.mon)} to ${ymd(s.mon).getMonth() === ymd(s.sun).getMonth() ? ymd(s.sun).getDate() : shortDay(s.sun)}</small>
-        <span class="sow-n"><span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>${n}/${SKILL_WEEK_GOAL} this week</span></span></button>
+  const p = cur(), s = skillOfWeek(), m = MOVE[s.id], v = vOf(s.id, s.v), n = Math.min(sowDone(p, s), SKILL_WEEK_GOAL), wk = thisWeek(p), tr = trainNow(p);
+  V(`<section class="hm">
+    <p class="hm-hi">Hi, ${esc(p.name)}</p>
+    <h1 class="h hm-h">READY TO <span class="lime">TRAIN?</span></h1>
+    <div class="sow"><button class="sow-open" id="hSow" aria-label="Skill of the week: ${esc(m.name)}. Open the move">
+      <span class="sow-im" style="background-image:url('${posterUrl(v.c, 640)}')"><span class="sow-k">Skill of the week</span></span>
+      <span class="sow-tx"><b>${esc(m.name.toUpperCase())}</b><small>${n} of ${SKILL_WEEK_GOAL} times this week</small></span></button>
       <button class="rb main sow-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}</button></div>
-    <div class="stats"><div class="stat"><b>${st}</b><span>Day streak</span></div>
-      <div class="stat"><b>${weekSessions(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div></div>
-  </div></section>
-  <h2 class="sec-t">MY PLAYLISTS</h2>
-  <div class="pl-row">${p.playlists.map(pl => `<button class="pl-card" data-my="${pl.id}"><span class="pl-cv"${pl.items[0] ? ` style="background-image:url('${goTo(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
-    <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}
-    ${p.playlists.length < PL_MAX ? `<button class="pl-card pl-new" id="hNew"><span class="pl-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}</div>
-  <h2 class="sec-t">PICK A PLAYLIST</h2>
-  <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${goTo(f.items[0])}">
-    <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>
-  <h2 class="sec-t">MORE WAYS TO TRAIN</h2>
-  <div class="list">
-    <button class="item" id="hPlan"><span class="ico">${SVG('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>')}</span>
-      <span class="tx"><b>4-week plan</b><small>${w ? `Week ${w.n}: ${esc(w.title)} · ${Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES)} of ${PLAN_TIMES} done` : 'You finished the plan! 🏆'}</small></span><span class="go">›</span></button>
-    <button class="item" id="hMoves"><span class="ico">${SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
-      <span class="tx"><b>Move library</b><small>${MOVES.length} moves with Coach’s videos and steps</small></span><span class="go">›</span></button></div>`);
+    <div class="wk"><div class="wk-d">${weekDays(p).map((d, i) => `<span class="${d.on ? 'on' : ''}${d.t ? ' t' : ''}"><i></i>${'MTWTFSS'[i]}</span>`).join('')}</div>
+      <p><b>${wk}</b> session${wk === 1 ? '' : 's'} this week</p></div>
+    <button class="btn main big" id="hTrain">${ICON.play}${esc(tr.label)}</button>
+    <button class="lnk pick" id="hPick">Or pick a playlist ›</button>
+  </section>`);
   const sowQ = SKILL_WEEKS.map(([id, v]) => ({ id, v }));
   $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
   $('#hGo').onclick = () => startSession({ kind: 'move', ref: s.id + ':' + s.v, name: m.name, items: [{ id: s.id, v: s.v, secs: 60 }] });
-  $('#hPlan').onclick = () => { TAB = 'plan'; route(); };
-  $('#hMoves').onclick = () => { TAB = 'moves'; route(); };
-  $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
-  $('#view').querySelectorAll('[data-my]').forEach(b => b.onclick = () => myListView(b.dataset.my));
-  const nw = $('#hNew'); if (nw) nw.onclick = newPlaylist;
+  $('#hTrain').onclick = () => startSession(tr.sess);
+  $('#hPick').onclick = () => { TAB = 'moves'; route(); };
 }
 
 function listView(f) {   // a coach playlist or a plan week, before you start
@@ -371,7 +380,7 @@ function planView() {
   const p = cur(), next = planWeek(p);
   V(`<h1 class="h">4-WEEK <span class="lime">PLAN</span></h1><p class="sub">10 minutes. 3 times a week. 4 weeks. Do each week ${PLAN_TIMES} times, then move up.</p>
     ${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES); return `<div class="card">
-      <div class="k" style="color:${next && next.n === w.n ? '#a3e635' : '#a3a3a3'};font-weight:800;font-size:12px;letter-spacing:.14em">WEEK ${w.n}${next && next.n === w.n ? ' · UP NEXT' : d >= PLAN_TIMES ? ' · DONE ✓' : ''}</div>
+      <div class="k" style="color:${next && next.n === w.n ? 'var(--acc)' : 'var(--mut)'};font-weight:800;font-size:12px;letter-spacing:.14em">WEEK ${w.n}${next && next.n === w.n ? ' · UP NEXT' : d >= PLAN_TIMES ? ' · DONE' : ''}</div>
       <h2 style="font-size:28px;margin:2px 0 4px">${esc(w.title)}</h2><p class="sub" style="margin-bottom:10px">${esc(w.blurb)}</p>
       <div class="pips">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</div>
       <div class="row"><button class="btn" data-see="${w.n}">See the moves</button><button class="btn ${next && next.n === w.n ? 'main' : ''}" data-go="${w.n}">Start</button></div></div>`; }).join('')}`);
@@ -380,14 +389,24 @@ function planView() {
 }
 
 function movesView() {
-  const p = cur();
-  V(`<h1 class="h">MOVE <span class="lime">LIBRARY</span></h1><p class="sub">Watch Coach, read the steps, then practice. Tap a move to start.</p>
+  const p = cur(), cover = it => posterUrl(vOf(it.id, it.v).c, 320);
+  V(`<h1 class="h">MY <span class="lime">PLAYLISTS</span></h1>
+    <div class="pl-row">${p.playlists.map(pl => `<button class="pl-card" data-my="${pl.id}"><span class="pl-cv"${pl.items[0] ? ` style="background-image:url('${cover(pl.items[0])}')"` : ''}>${pl.items[0] ? '' : SVG('<path d="M12 12H3M16 6H3M12 18H3"/><path d="m16 12 5 3-5 3z"/>')}</span>
+      <b>${esc(pl.name)}</b><small>${pl.items.length} move${pl.items.length === 1 ? '' : 's'} · ${fmt(plSecs(pl))}</small></button>`).join('')}
+      ${p.playlists.length < PL_MAX ? `<button class="pl-card pl-new" id="hNew"><span class="pl-cv">${SVG('<path d="M12 5v14M5 12h14"/>')}</span><b>New playlist</b><small>Pick your moves</small></button>` : ''}</div>
+    <h2 class="sec-t">COACH PLAYLISTS</h2>
+    <div class="list">${FAVS.map(f => `<button class="item" data-fav="${f.id}"><img class="thumb" loading="lazy" alt="" src="${cover(f.items[0])}">
+      <span class="tx"><b>${esc(f.name)}</b><small>${lvlTag(f.level)}${f.items.length} moves · ${sessMins(f.items)} min</small></span><span class="go">›</span></button>`).join('')}</div>
+    <h2 class="h lib-h">MOVE <span class="lime">LIBRARY</span></h2><p class="sub">Watch Coach, read the steps, then practice. Tap + to add a move to a playlist.</p>
     ${SECTIONS.map(s => `<h2 class="sec-t">${s.name.toUpperCase()}</h2><div class="list">${MOVES.filter(m => m.sec === s.id).map(m => {
       const n = m.v.reduce((a, _, i) => a + ((p.moves[m.id + ':' + i] || {}).n || 0), 0);
       return `<div class="item mv-row"><button class="mv-open" data-mv="${m.id}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(m.v[0].c, 320)}">
         <span class="tx"><b>${esc(m.name)}</b><small>${m.v.map(v => lvlTag(v.l)).join('')}${n ? ' · done ' + n + '×' : ''}</small></span></button>
         <button class="mv-plus" data-add="${m.id}" aria-label="Add ${esc(m.name)} to a playlist">${PLUS}</button></div>`;
     }).join('')}</div>`).join('')}`);
+  $('#view').querySelectorAll('[data-fav]').forEach(b => b.onclick = () => listView(FAVS.find(f => f.id === b.dataset.fav)));
+  $('#view').querySelectorAll('[data-my]').forEach(b => b.onclick = () => myListView(b.dataset.my));
+  const nw = $('#hNew'); if (nw) nw.onclick = newPlaylist;
   $('#view').querySelectorAll('[data-mv]').forEach(b => { const m = MOVE[b.dataset.mv], sec = SECTIONS.find(x => x.id === m.sec);
     b.onclick = () => moveView(m.id, 0, () => route(), MOVES.filter(x => x.sec === m.sec).map(x => ({ id: x.id, v: 0 })), sec.name); });
   $('#view').querySelectorAll('[data-add]').forEach(b => b.onclick = () => addToPlaylist(b.dataset.add, 0));
@@ -551,7 +570,7 @@ function newPlaylist() {
 
 function myListView(plId, keep) {
   const p = cur(), pl = plOf(plId);
-  if (!pl) { TAB = 'home'; return route(); }
+  if (!pl) { TAB = 'moves'; return route(); }
   const items = pl.items, first = items[0], y = keep ? scrollY : 0;
   chrome(true);
   const row = (it, i) => { const m = MOVE[it.id], v = vOf(it.id, it.v); return `<div class="pl-it" data-i="${i}">
@@ -574,7 +593,7 @@ function myListView(plId, keep) {
   if (y) scrollTo(0, y);
   const redraw = (now, focus) => { plSave(now); myListView(pl.id, true); if (focus) { const b = $(focus); if (b) b.focus(); } };
   const play = () => startSession({ kind: 'mine', ref: pl.id, name: pl.name, items: items.map(it => ({ ...it })), back: () => myListView(pl.id) });
-  $('#plBack').onclick = () => { TAB = 'home'; route(); };
+  $('#plBack').onclick = () => { TAB = 'moves'; route(); };
   $('#plRen').onclick = () => renamePlaylist(pl);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#plHero', play); on('#plGo', play);
@@ -630,7 +649,7 @@ function renamePlaylist(pl) {
   $('#plDel').onclick = () => {
     sheet(`<h2>Delete ${esc(pl.name)}?</h2><p class="sub">The playlist goes away. Your progress on its moves stays.</p>
       <div class="row"><button class="btn" data-close>Keep</button><button class="btn red" id="plDelGo">Delete</button></div>`);
-    $('#plDelGo').onclick = () => { const p = cur(); p.playlists = p.playlists.filter(x => x.id !== pl.id); plSave(true); sheetClose(); TAB = 'home'; route(); toast('Playlist deleted'); };
+    $('#plDelGo').onclick = () => { const p = cur(); p.playlists = p.playlists.filter(x => x.id !== pl.id); plSave(true); sheetClose(); TAB = 'moves'; route(); toast('Playlist deleted'); };
   };
 }
 
@@ -668,13 +687,15 @@ function progressView() {
   const per = days.map(d => p.recent.filter(r => r.day === d).reduce((a, r) => a + r.secs, 0));
   const mx = Math.max(60, ...per);
   const top = Object.entries(p.moves).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  const got = BADGES.filter(b => p.badges[b.id]).length;
   V(`<h1 class="h">${esc(p.name.toUpperCase())}’S <span class="lime">PROGRESS</span></h1>
-    <div class="stats"><div class="stat"><b>${p.stats.sessions}</b><span>Sessions</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div><div class="stat"><b>${p.stats.best}</b><span>Best streak</span></div></div>
+    <div class="stats"><div class="stat"><b>${streakNow(p)}</b><span>Day streak</span></div><div class="stat"><b>${thisWeek(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div>
+      <div class="stat"><b>${p.stats.sessions}</b><span>Sessions</span></div><div class="stat"><b>${p.stats.best}</b><span>Best streak</span></div><div class="stat"><b>${got}/${BADGES.length}</b><span>Badges</span></div></div>
     <div class="card"><b>Last 7 days</b><div class="bars">${days.map((d, i) => `<div><i class="${per[i] ? '' : 'z'}" style="height:${Math.max(4, per[i] / mx * 100)}%"></i><span>${'SMTWTFS'[new Date(d + 'T12:00').getDay()]}</span></div>`).join('')}</div>
-      <small style="color:#a3a3a3">${weekSessions(p)} session${weekSessions(p) === 1 ? '' : 's'} this week. Aim for 3.</small></div>
-    <div class="card"><b>4-week plan</b>${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES); return `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:62px;font-size:13px;color:#d4d4d4">Week ${w.n}</span><div class="pips" style="margin:0">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</div></div>`; }).join('')}</div>
+      <small style="color:var(--mut)">${weekSessions(p)} session${weekSessions(p) === 1 ? '' : 's'} this week. Aim for 3.</small></div>
+    <div class="card"><b>4-week plan</b>${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES); return `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:62px;font-size:13px;color:var(--soft)">Week ${w.n}</span><div class="pips" style="margin:0">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</div></div>`; }).join('')}</div>
     <h2 class="sec-t">BADGES</h2>
-    <div class="badges">${BADGES.map(b => `<div class="badge ${p.badges[b.id] ? 'got' : ''}"><span class="e">${b.icon}</span>${esc(b.name)}</div>`).join('')}</div>
+    <div class="badges">${BADGES.map(b => badgeTile(b, p.badges[b.id])).join('')}</div>
     <h2 class="sec-t">MOST PRACTICED</h2>
     ${top.length ? `<div class="card" style="padding:6px 14px"><table class="mtable">${top.map(([k, s]) => { const [id, i] = k.split(':'); const m = MOVE[id]; if (!m) return ''; return `<tr><td>${esc(m.name)} ${lvlTag(vOf(id, +i).l)}</td><td>${s.n}× · ${mins(s.sec) || '<1'} min</td></tr>`; }).join('')}</table></div>` : '<p class="empty">Finish a session to see your moves here.</p>'}
     <h2 class="sec-t">RECENT SESSIONS</h2>
@@ -686,9 +707,12 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 function settingsView() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   V(`<h1 class="h">SETTINGS</h1>
+    <h2 class="sec-t">LOOK</h2>
+    <div class="card"><b>Screen colors</b><small class="hint">Change it any time. It only changes this phone.</small>
+      <div class="seg" id="sTheme">${[['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div></div>
     <h2 class="sec-t">PLAYERS</h2>
-    <div class="list">${S.players.map(p => `<button class="item" data-ed="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} sessions · ${mins(p.stats.secs)} min</small></span><span class="go">✎</span></button>`).join('')}
-      <button class="item" id="sAdd"><span class="dot" style="--c:#262626;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>
+    <div class="list">${S.players.map(p => `<button class="item" data-ed="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} session${p.stats.sessions === 1 ? '' : 's'} · ${mins(p.stats.secs)} min</small></span><span class="go">${PEN}</span></button>`).join('')}
+      <button class="item" id="sAdd"><span class="dot" style="--c:#0a0a0a;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>
     <h2 class="sec-t">SESSIONS</h2>
     <div class="card">
       <div class="toggle"><span><b>Coach’s voice</b><small>Coach reads the steps before each move.</small></span><button class="sw" id="sVoice" aria-pressed="${S.set.voice}" aria-label="Coach’s voice"></button></div>
@@ -705,6 +729,7 @@ function settingsView() {
     <p class="sub" style="text-align:center;margin-top:24px">Videos and coaching by Foothills Futsal.</p>`);
   $('#view').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editPlayerSheet(S.players.find(p => p.id === b.dataset.ed)));
   $('#sAdd').onclick = () => { sheet(`<h2>Add a player</h2>${playerForm()}`); wirePlayerForm(null, () => { sheetClose(); toast('Player added'); route(); }); };
+  $('#sTheme').onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; S.theme = b.dataset.th; lsSet('ffsTheme', S.theme); setTheme(S.theme); settingsView(); };
   $('#sVoice').onclick = e => { S.set.voice = !S.set.voice; saveAll(); e.currentTarget.setAttribute('aria-pressed', S.set.voice); };
   $('#sRest').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.set.rest = +b.dataset.r; saveAll(); settingsView(); };
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
@@ -726,7 +751,8 @@ const voice = {
 let P = null;
 function startSession(sess) {
   voice.unlock();
-  P = { ...sess, i: 0, phase: 'rest', left: 0, end: 0, paused: false, worked: sess.items.map(() => 0), workStart: 0, timer: null, lock: null };
+  const ctx = sess.kind === 'plan' ? sess.name.split(':')[0] : sess.name;
+  P = { ...sess, ctx, i: 0, phase: 'rest', left: 0, end: 0, paused: false, worked: sess.items.map(() => 0), workStart: 0, timer: null, lock: null, drawn: -1, tab: 'steps', speed: 1 };
   const el = document.createElement('div'); el.className = 'play'; el.id = 'play'; document.body.appendChild(el);
   document.body.style.overflow = 'hidden';
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (P) P.lock = l; }).catch(() => {});
@@ -747,11 +773,17 @@ function phase(ph) {
 }
 function tick() {
   if (!P || P.paused) return;
-  const left = Math.max(0, P.end - Date.now());
-  if (P.phase === 'work') P.worked[P.i] = Math.max(P.worked[P.i], Math.round((P.items[P.i].secs * 1000 / SPEED - left) * SPEED / 1000));
+  const left = Math.max(0, P.end - Date.now()), it = P.items[P.i];
+  if (P.phase === 'work') P.worked[P.i] = Math.max(P.worked[P.i], Math.round((it.secs * 1000 / SPEED - left) * SPEED / 1000));
   const sec = Math.ceil(left * SPEED / 1000), c = $('#pClock');
-  if (P.phase === 'count') { if (c && c.textContent !== String(Math.max(1, sec))) { c.textContent = Math.max(1, sec); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; } }
-  else if (c) c.textContent = fmt(sec);
+  if (P.phase === 'count') { const n = String(Math.max(1, sec)); if (c && c.textContent !== n) { c.textContent = n; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; } const r = $('#pReadyC'); if (r) r.textContent = '0:0' + n; }
+  else {
+    if (c) c.textContent = fmt(sec);
+    if (P.phase === 'rest') { const r = $('#pReadyC'); if (r) r.textContent = fmt(sec); }
+    else { const done = Math.min(it.secs, it.secs - sec), t = $('#pTime'), f = $('#pFill');
+      if (t) t.textContent = fmt(done) + ' / ' + fmt(it.secs);
+      if (f) f.style.width = (P.segs > 1 ? done / it.secs * 100 : (P.i + done / it.secs) / P.items.length * 100) + '%'; }
+  }
   if (left <= 0) next();
 }
 const fmt = s => Math.floor(s / 60) + ':' + pad(s % 60);
@@ -771,12 +803,14 @@ function togglePause() {
   if (P.paused) { P.paused = false; P.end = Date.now() + P.left; if (S.set.voice) voice.resume(); const v = $('#pVid'); if (v) v.play().catch(() => {}); }
   else { P.paused = true; P.left = Math.max(0, P.end - Date.now()); voice.pause(); const v = $('#pVid'); if (v) v.pause(); }
   const el = $('#play'); if (el) el.classList.toggle('paused', P.paused);
+  const b = $('#pPlay'); if (b) { b.innerHTML = ICON[P.paused ? 'play' : 'pause']; b.setAttribute('aria-label', P.paused ? 'Play' : 'Pause'); }
 }
 function toggleSound() {
   S.set.voice = !S.set.voice; saveAll();
   if (!S.set.voice) voice.stop();
   else if (P && P.phase === 'rest' && !P.paused) { const it = P.items[P.i]; voice.play(vOf(it.id, it.v).voice); }
   const b = $('#pSnd'); if (b) { b.setAttribute('aria-pressed', S.set.voice); b.innerHTML = ICON[S.set.voice ? 'sound' : 'mute']; b.setAttribute('aria-label', S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'); }
+  const vt = $('#pVoice'); if (vt) vt.textContent = S.set.voice ? 'Coach reads the steps out loud' : 'Coach’s voice is off';
 }
 const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>',
@@ -790,31 +824,72 @@ const ICON = {
   fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
 function drawPlay() {
-  const it = P.items[P.i], m = MOVE[it.id], v = vOf(it.id, it.v), el = $('#play');
-  el.classList.remove('paused');
-  const top = `<div class="play-top">
-    <button class="ib" id="pBack" aria-label="Back">${ICON.back}</button>
-    <div class="prog"><i style="width:${(P.i + (P.phase === 'work' ? .5 : 0)) / P.items.length * 100}%"></i></div><span class="play-n">${P.i + 1}/${P.items.length}</span>
-    <button class="ib" id="pSnd" aria-pressed="${S.set.voice}" aria-label="${S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'}">${ICON[S.set.voice ? 'sound' : 'mute']}</button>
-    <button class="ib" id="pX" aria-label="Close the session">${ICON.close}</button></div>`;
-  if (P.phase === 'count') {
-    el.innerHTML = top + `<div class="play-mid" id="pTap"><div class="play-name">${esc(m.name)}</div><div class="big321" id="pClock">3</div><p class="upnext">Get ready!</p></div>`;
-  } else if (P.phase === 'rest') {
-    el.innerHTML = top + `<div class="play-mid">
-      <p class="upnext">${P.i === 0 ? 'First up' : 'Up next'}</p><div class="play-name">${esc(m.name)}</div><div class="play-lvl">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span></div>
-      <div class="clock rest" id="pClock">${fmt(restSecs())}</div>
-      <div class="rest-steps"><ol class="steps">${(v.s || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
-      <button class="btn main big" id="pStart">Start now</button>
+  const el = $('#play');
+  if (P.drawn !== P.i) { buildPlay(el); P.drawn = P.i; el.scrollTop = 0; }
+  updPlay(el);
+}
+function buildPlay(el) {
+  const it = P.items[P.i], m = MOVE[it.id], v = vOf(it.id, it.v), n = P.items.length;
+  const tips = [['Picture it', v.pic], ['Pro tip', v.tip], ['Level up', v.up]].filter(t => t[1]);
+  if (!tips.length) P.tab = 'steps';
+  P.segs = n > 1 && n <= 12 ? n : 1;
+  const cs = P.segs > 1 ? P.i : 0;
+  el.innerHTML = `<div class="play-top">
+      <button class="ib" id="pBack" aria-label="Back">${ICON.back}</button>
+      <span class="play-ctx">${esc(P.ctx)} · ${P.i + 1} of ${n}</span>
+      <button class="ib" id="pSnd" aria-pressed="${S.set.voice}" aria-label="${S.set.voice ? 'Turn Coach’s voice off' : 'Turn Coach’s voice on'}">${ICON[S.set.voice ? 'sound' : 'mute']}</button>
+      <button class="ib" id="pX" aria-label="Close the session">${ICON.close}</button></div>
+    <div class="mv-vid" id="pTap">
+      <video class="vid" id="pVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video>
+      <div class="mv-fade"><div class="chips">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span></div></div>
+      <div class="p-ready" id="pReady">Get ready · starts in <b id="pReadyC">${fmt(restSecs())}</b></div>
+      <span class="mv-paused" aria-hidden="true">${ICON.play}</span></div>
+    <div class="mv-ctrl">
+      <div class="mv-prog" id="pProg" style="--n:${P.segs}">${Array.from({ length: P.segs }, (_, i) => `<i class="${i < cs ? 'full' : ''}">${i === cs ? `<b id="pFill" style="width:${P.segs > 1 ? 0 : P.i / n * 100}%"></b>` : ''}</i>`).join('')}</div>
+      <div class="mv-btns">
+        <button class="rb" id="pPrev" aria-label="Previous move">${ICON.prev}</button>
+        <button class="rb main" id="pPlay" aria-label="Pause">${ICON.pause}</button>
+        <button class="rb" id="pSkip" aria-label="Skip ahead">${ICON.next}</button>
+        <span class="mv-time" id="pTime">Get ready</span>
+        <button class="spd" id="pSpd" aria-label="Video speed" aria-pressed="${P.speed !== 1}">${P.speed === 1 ? '1×' : '0.5×'}</button>
+        <button class="ib sm" id="pFs" aria-label="Full screen">${ICON.fs}</button></div></div>
+    <div class="play-body">
+      <div class="p-name"><h1 class="h">${esc(m.name.toUpperCase())}</h1>
+        <div class="p-clock"><small id="pLbl">Starts in</small><div class="clock" id="pClock">${fmt(restSecs())}</div></div></div>
+      <p class="mv-done">${lvlTag(v.l)}<span class="tag">${it.secs} sec</span><span id="pVoice">${S.set.voice ? 'Coach reads the steps out loud' : 'Coach’s voice is off'}</span></p>
+      <div id="pSlot"></div>
+      <div class="mv-tabs" role="tablist"><button role="tab" data-t="steps" aria-selected="${P.tab === 'steps'}">Steps</button>${tips.length ? `<button role="tab" data-t="tips" aria-selected="${P.tab === 'tips'}">Coach tips</button>` : ''}</div>
+      <div id="pSteps" ${P.tab === 'steps' ? '' : 'hidden'}><p class="mv-d">${esc(v.d || '')}</p><ol class="steps">${(v.s || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
+      <div id="pTips" ${P.tab === 'tips' ? '' : 'hidden'}>${tips.map(t => `<div class="tip"><b>${t[0]}</b>${esc(t[1])}</div>`).join('')}</div>
+      ${n > 1 ? `<h2 class="sec-t">UP NEXT</h2><div class="list">${P.items.map((q, i) => { const qm = MOVE[q.id], qv = vOf(q.id, q.v); return `
+        <button class="item${i === P.i ? ' now' : ''}" data-pq="${i}"><img class="thumb" loading="lazy" alt="" src="${posterUrl(qv.c, 320)}">
+        <span class="tx"><b>${i + 1}. ${esc(qm.name)}</b><small>${lvlTag(qv.l)}${q.secs} sec${i === P.i ? ' · <span class="lime">Now</span>' : i < P.i ? ' · done' : ''}</small></span><span class="go">›</span></button>`; }).join('')}</div>` : ''}
     </div>`;
-  } else {
-    el.innerHTML = top + `<div class="play-work">
-      <div class="play-vid" id="pTap"><video class="vid" id="pVid" src="${videoUrl(v.c)}" poster="${posterUrl(v.c, 640)}" playsinline muted loop autoplay preload="auto"></video>
-        <span class="play-paused" aria-hidden="true">${ICON.play}</span></div>
-      <div class="play-info"><div class="play-name">${esc(m.name)}</div><div class="clock" id="pClock">${fmt(it.secs)}</div></div></div>`;
-  }
-  $('#pX').onclick = quitAsk; $('#pBack').onclick = prev; $('#pSnd').onclick = toggleSound;
+  const vid = $('#pVid'); vid.playbackRate = P.speed;
+  $('#pX').onclick = quitAsk; $('#pBack').onclick = quitAsk; $('#pSnd').onclick = toggleSound;
+  $('#pPrev').onclick = prev; $('#pSkip').onclick = next; $('#pPlay').onclick = togglePause;
+  $('#pTap').onclick = e => { if (!e.target.closest('button')) togglePause(); };
+  $('#pSpd').onclick = () => { P.speed = P.speed === 1 ? .5 : 1; vid.playbackRate = P.speed; const b = $('#pSpd'); b.textContent = P.speed === 1 ? '1×' : '0.5×'; b.setAttribute('aria-pressed', P.speed !== 1); };
+  $('#pFs').onclick = () => { if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {}); else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen(); };
+  el.querySelector('.mv-tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; P.tab = b.dataset.t;
+    el.querySelectorAll('.mv-tabs [data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); $('#pSteps').hidden = P.tab !== 'steps'; $('#pTips').hidden = P.tab !== 'tips'; };
+  el.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { const i = +b.dataset.pq; if (i === P.i) return; P.i = i; phase('rest'); });
+}
+function updPlay(el) {
+  const it = P.items[P.i], ph = P.phase, c = $('#pClock'), vid = $('#pVid');
+  el.classList.remove('paused');
+  const pb = $('#pPlay'); pb.innerHTML = ICON.pause; pb.setAttribute('aria-label', 'Pause');
+  $('#pPrev').disabled = P.i === 0 && ph === 'rest';
+  $('#pLbl').textContent = ph === 'work' ? 'Time left' : 'Starts in';
+  c.classList.toggle('c321', ph === 'count');
+  c.textContent = ph === 'count' ? '3' : fmt(ph === 'rest' ? restSecs() : it.secs);
+  $('#pReady').hidden = ph === 'work';
+  $('#pReadyC').textContent = ph === 'count' ? '0:03' : fmt(restSecs());
+  $('#pTime').textContent = ph === 'work' ? '0:00 / ' + fmt(it.secs) : 'Get ready';
+  $('#pSlot').innerHTML = ph === 'rest' ? '<button class="btn main big" id="pStart">Start now</button>' : '';
   const st = $('#pStart'); if (st) st.onclick = next;
-  const tap = $('#pTap'); if (tap) tap.onclick = togglePause;
+  if (ph === 'work') { try { vid.currentTime = 0; } catch (e) { /* not loaded yet */ } }
+  if (vid.paused) vid.play().catch(() => {});
 }
 function quitAsk() {
   const was = P.paused; if (!was) togglePause();
@@ -853,13 +928,13 @@ function doneView(sess, done, full, res) {
   const p = cur(), wk = sess.kind === 'plan' ? PLAN.find(w => 'w' + w.n === sess.ref) : null;
   const wd = wk ? Math.min(p.weeks[sess.ref] || 0, PLAN_TIMES) : 0;
   chrome(true);
-  V(`<div class="done"><div class="trophy">${full ? '🏆' : '👏'}</div>
+  V(`<div class="done"><div class="done-ok">${SVG(BICON.check)}</div>
     <h1>${full ? 'NICE WORK' : 'GOOD EFFORT'}, ${esc(p.name.toUpperCase())}!</h1>
     <p class="sub">${esc(sess.name)}</p>
     <div class="stats"><div class="stat"><b>${done.length}</b><span>Moves</span></div><div class="stat"><b>${Math.max(1, mins(res.secs))}</b><span>Minutes</span></div><div class="stat"><b>${streakNow(p)}</b><span>Day streak</span></div></div>
     ${wk && full ? `<div class="card"><b>Week ${wk.n}: ${wd} of ${PLAN_TIMES} done</b><div class="pips" style="justify-content:center;margin:10px 0 0">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < wd ? 'on' : ''}"></i>`).join('')}</div>
-      <small style="color:#a3a3a3">${wd >= PLAN_TIMES ? (wk.n < 4 ? 'Week ' + (wk.n + 1) + ' is unlocked. Move up next time!' : 'You finished the 4-week plan!') : 'Do it ' + (PLAN_TIMES - wd) + ' more time' + (PLAN_TIMES - wd === 1 ? '' : 's') + ', then move up.'}</small></div>` : ''}
-    ${res.fresh.length ? `<h2 class="sec-t">NEW BADGE${res.fresh.length > 1 ? 'S' : ''}!</h2><div class="badges">${res.fresh.map(b => `<div class="badge got"><span class="e">${b.icon}</span>${esc(b.name)}</div>`).join('')}</div>` : ''}
+      <small style="color:var(--mut)">${wd >= PLAN_TIMES ? (wk.n < 4 ? 'Week ' + (wk.n + 1) + ' is unlocked. Move up next time!' : 'You finished the 4-week plan!') : 'Do it ' + (PLAN_TIMES - wd) + ' more time' + (PLAN_TIMES - wd === 1 ? '' : 's') + ', then move up.'}</small></div>` : ''}
+    ${res.fresh.length ? `<h2 class="sec-t">NEW BADGE${res.fresh.length > 1 ? 'S' : ''}!</h2><div class="badges">${res.fresh.map(b => badgeTile(b, true)).join('')}</div>` : ''}
     <p class="sub" style="margin-top:14px">${signedIn() ? 'Saved to your account.' : 'Saved on this device.'}</p>
     <div class="row" style="margin-top:10px"><button class="btn" id="dAgain">Do it again</button><button class="btn main" id="dHome">Done</button></div></div>`);
   $('#dHome').onclick = () => { if (sess.back) sess.back(); else { TAB = 'home'; route(); } };
