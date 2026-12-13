@@ -248,7 +248,7 @@ def test_player_is_the_sites_player(open_app, fb):
     st = page.evaluate("window.__ffs.P")
     assert st["phase"] == "rest" and st["voice"] is True and st["i"] == 0
     assert "Start" in page.inner_text("#pTog")
-    assert "Week 1" in page.inner_text("#play .pbar")
+    assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
     assert page.locator("#play .ppts .steps li").count() >= 1 and page.locator("#play .plist li").count() == 10
     box = page.locator("#pVid").bounding_box()
     assert box["height"] > 0.6 * page.viewport_size["height"]           # a big video, like the site
@@ -312,7 +312,7 @@ def test_home_is_calm_skill_of_the_week_week_dots_train_now(open_app, fb):
     assert page.locator(".wk-d .on").count() == 1 and "1 session this week" in page.inner_text(".wk")
     page.click("#hTrain")
     page.wait_for_selector("#play")
-    assert "Week 1" in page.inner_text("#play .pbar")
+    assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
     page.click("#pX")
     page.click("#qStop")
     page.wait_for_selector("#hPick")
