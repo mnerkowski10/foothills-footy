@@ -359,13 +359,13 @@ export const FAVS = [
 
 // Badges a player can earn
 export const BADGES = [
-  { id: 'first', icon: '⚽', name: 'First session', test: s => s.sessions >= 1 },
-  { id: 's5', icon: '🔥', name: '5 sessions', test: s => s.sessions >= 5 },
-  { id: 's25', icon: '🏆', name: '25 sessions', test: s => s.sessions >= 25 },
-  { id: 'streak3', icon: '📆', name: '3-day streak', test: s => s.best >= 3 },
-  { id: 'streak7', icon: '⭐', name: '7-day streak', test: s => s.best >= 7 },
-  { id: 'min60', icon: '⏱️', name: '60 minutes on the ball', test: s => s.minutes >= 60 },
-  { id: 'week1', icon: '1️⃣', name: 'Finished week 1', test: (s, p) => (p.weeks.w1 || 0) >= PLAN_TIMES },
-  { id: 'plan', icon: '🥇', name: 'Finished the 4-week plan', test: (s, p) => (p.weeks.w4 || 0) >= PLAN_TIMES },
-  { id: 'combo', icon: '🧩', name: 'First combo', test: (s, p) => Object.keys(p.moves).some(k => k.startsWith('combo-')) },
+  { id: 'first', icon: 'ball', name: 'First session', test: s => s.sessions >= 1 },
+  { id: 's5', icon: 'flame', name: '5 sessions', test: s => s.sessions >= 5 },
+  { id: 's25', icon: 'trophy', name: '25 sessions', test: s => s.sessions >= 25 },
+  { id: 'streak3', icon: 'calendar', name: '3-day streak', test: s => s.best >= 3 },
+  { id: 'streak7', icon: 'star', name: '7-day streak', test: s => s.best >= 7 },
+  { id: 'min60', icon: 'watch', name: '60 minutes on the ball', test: s => s.secs >= 3600 },
+  { id: 'week1', icon: 'flag', name: 'Finished week 1', test: (s, p) => (p.weeks.w1 || 0) >= PLAN_TIMES },
+  { id: 'plan', icon: 'award', name: 'Finished the 4-week plan', test: (s, p) => (p.weeks.w4 || 0) >= PLAN_TIMES },
+  { id: 'combo', icon: 'link', name: 'First combo', test: (s, p) => Object.keys(p.moves).some(k => k.startsWith('combo-')) },
 ];
