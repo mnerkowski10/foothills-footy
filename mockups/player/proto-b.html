@@ -42,7 +42,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* the giant timer */
 .timer{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 92px);z-index:4;pointer-events:none;opacity:0;transform:translateY(-12px);transition:opacity .4s var(--ease),transform .4s var(--ease)}
 .timer.on{opacity:1;transform:none}
-.tnum{display:block;font-size:min(56vw,260px);font-variant-numeric:tabular-nums;text-shadow:0 6px 40px rgba(0,0,0,.45);transition:color .2s}
+.tnum{display:block;font-size:min(64vw,300px);font-variant-numeric:tabular-nums;text-shadow:0 6px 40px rgba(0,0,0,.45);transition:color .2s}
 .tbar{height:10px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:6px}
 .tbar i{display:block;height:100%;width:100%;background:var(--l);transform-origin:left;transition:transform .25s linear}
 .tlab{margin-top:10px;color:#e5e5e5}
@@ -92,6 +92,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* buttons: hidden until a tap */
 .ctl{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(0deg,rgba(0,0,0,.92) 60%,rgba(0,0,0,0));transform:translateY(105%);transition:transform .35s var(--ease)}
 .ctl.on{transform:none}
+body.ctl-on .strip{opacity:0!important}
+body.starting .hud,body.starting .strip{opacity:0}
+.hud,.strip{transition:opacity .3s}
 .crow{display:flex;align-items:center;justify-content:center;gap:30px}
 .big{width:76px;height:76px;border-radius:50%;background:var(--l);display:grid;place-items:center;color:var(--k);box-shadow:0 8px 30px rgba(163,230,53,.3)}
 .sm{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.18)}
@@ -130,7 +133,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media (max-aspect-ratio:4/5){ .xw{display:none!important} }
 </style>
 </head>
-<body>
+<body class="starting">
 <div id="stage">
   <div class="blur" id="blur"></div>
   <div class="col" id="col">
@@ -149,11 +152,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   <div class="cap" id="cap"><span class="lab" id="capN">Step 1 of 4</span><p id="capT"></p><div class="dots" id="dots"></div>
     <div class="watch"><span class="lab">Watch the coach</span><button class="pill g" id="skip" style="height:40px;padding:0 18px;pointer-events:auto">Start now</button></div></div>
 
-  <div class="timer" id="timer"><span class="bb tnum" id="tnum">0:30</span><div class="tbar"><i id="tbar"></i></div><div class="lab tlab">Seconds left</div></div>
+  <div class="timer" id="timer"><span class="bb tnum" id="tnum">30</span><div class="tbar"><i id="tbar"></i></div><div class="lab tlab">Seconds left</div></div>
 
   <div class="strip" id="strip"><span class="lvl" id="lvl"></span><div class="bb nm" id="nm"></div><div class="nxt" id="nxt"></div></div>
 
-  <div class="rest" id="rest"><div class="lab">Up next</div><span class="bb rn" id="rn">10</span><div class="lab" style="color:#e5e5e5">Get ready</div>
+  <div class="rest" id="rest"><div class="lab">Up next</div><span class="bb rn" id="rn">10</span><div style="margin-top:8px"><span class="lvl" id="rLvl"></span><div class="bb" id="rNm" style="font-size:clamp(38px,10vw,60px);margin-top:6px"></div></div>
     <div style="display:flex;gap:10px;margin-top:22px"><button class="pill l" id="restGo">Start now</button><button class="pill g" id="restAdd">Add 10 sec</button></div></div>
 
   <div class="flash" id="flash"></div>
@@ -222,7 +225,7 @@ $('list').innerHTML = items.map((it, i) => `<li><em>${i + 1}</em><span>${it.name
 /* ---------- the session ---------- */
 const S = { i: 0, phase: 'start', left: 0, run: false, steps: 0, k: -1 };
 let tick = null, last = 0;
-const mmss = t => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const mmss = t => { t = Math.max(0, Math.ceil(t)); return t < 60 ? String(t) : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 function show(id, on) { $(id).classList.toggle('on', !!on); }
 function phase(p) {
@@ -265,10 +268,10 @@ function moveDone() {
 }
 function rest(i) {   // the next move is shown while you catch your breath
   S.i = i; labels(i); const it = items[i]; swapTo(it.clip, 1); phase('rest');
-  $('rest').querySelector('.lab').innerHTML = `Up next · Move ${i + 1} of ${N}`;
+  $('rest').querySelector('.lab').innerHTML = `Up next · Move ${i + 1} of ${N}`; $('rLvl').innerHTML = lvlHTML(it.lvl); $('rNm').textContent = it.name;
   S.left = REST; S.total = REST; S.run = true; $('rn').textContent = REST;
 }
-function finish() { phase('end'); $('start').classList.remove('off'); $('start').querySelector('h1').textContent = 'Session done'; $('go').textContent = 'Go again'; }
+function finish() { phase('end'); document.body.classList.add('starting'); $('start').classList.remove('off'); $('start').querySelector('h1').textContent = 'Session done'; $('go').textContent = 'Go again'; }
 
 function loop(t) {
   const dt = last ? (t - last) / 1000 : 0; last = t;
@@ -294,9 +297,9 @@ requestAnimationFrame(loop);
 let paused = false, hideT = null;
 const PP = { pause: '<svg width="28" height="28" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#0a0a0a"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#0a0a0a"/></svg>', play: '<svg width="30" height="30" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#0a0a0a"/></svg>' };
 $('pp').innerHTML = PP.pause;
-function showCtl() { show('ctl', true); clearTimeout(hideT); hideT = setTimeout(() => show('ctl', false), 3500); }
+function showCtl() { document.body.classList.add('ctl-on'); show('ctl', true); clearTimeout(hideT); hideT = setTimeout(() => { show('ctl', false); document.body.classList.remove('ctl-on'); }, 3500); }
 function setPause(on) { paused = on; show('pause', on); $('pp').innerHTML = on ? PP.play : PP.pause; on ? (vA.pause(), aud.pause()) : (vA.play().catch(() => {}), S.phase === 'coach' && soundOn && aud.src && aud.play().catch(() => {})); }
-$('stage').addEventListener('click', e => { if (e.target.closest('button') || S.phase === 'start' || S.phase === 'end') return; $('ctl').classList.contains('on') ? show('ctl', false) : showCtl(); });
+$('stage').addEventListener('click', e => { if (e.target.closest('button') || S.phase === 'start' || S.phase === 'end') return; $('ctl').classList.contains('on') ? (show('ctl', false), document.body.classList.remove('ctl-on')) : showCtl(); });
 $('pp').onclick = () => { setPause(!paused); showCtl(); };
 $('resume').onclick = () => setPause(false);
 $('quit').onclick = () => { setPause(false); S.run = false; aud.pause(); phase('end'); finish(); };
@@ -316,7 +319,7 @@ document.querySelectorAll('.vw [data-v]').forEach(b => b.onclick = () => {
 $('go').onclick = () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
   aud.src = items[0].voice; aud.play().then(() => aud.pause()).catch(() => {});   // unlocks the coach's voice on phones
-  $('start').classList.add('off'); seg.innerHTML = items.map(() => '<i></i>').join('');
+  $('start').classList.add('off'); document.body.classList.remove('starting'); seg.innerHTML = items.map(() => '<i></i>').join('');
   coach(0);
 };
 labels(0); setVid(vA, items[0].clip, 1); $('blur').style.backgroundImage = `url(${posterUrl(items[0].clip, 640)})`;
