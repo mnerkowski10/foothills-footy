@@ -413,3 +413,4 @@ html[data-theme="light"] .done h1 { color: var(--txt); }
 .wk-card.up { border-color: var(--lime); }
 .wk-card .pips { margin: 8px 2px 2px; gap: 4px; }
 .wk-card .pips i { width: 20px; height: 6px; }
+.pl-row { scroll-padding: 0 16px; }   /* cards snap 16px in from the edge, lined up with the page */
