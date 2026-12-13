@@ -31,7 +31,6 @@ const viewsFor = (m, ver) => { const v = verOfM(m, ver), r = ['coach']; if (meCl
 const hasHelper = (m, ver) => gt(viewsFor(m, ver).length, 1);
 const clipFor = (m, ver, view) => { const v = verOfM(m, ver); if (view === 'me' && meClip(m, ver)) return meClip(m, ver); if (view === 'side' && v.side) return v.side; return v.c; };
 const VIEWLBL = { coach: 'Coach view', me: 'My view', side: 'Side view' };
-const vtagText = (m, ver, view) => { const l = verOfM(m, ver).l; return viewsFor(m, ver).indexOf(view) !== -1 && view !== 'coach' ? l + ' · ' + VIEWLBL[view] : l; };
 const total = list => list.reduce((t, x) => t + x.sec, 0);
 const pUrl = i => { const x = S.pList[i]; return x ? voiceUrl(verOfM(mv(x.id), x.ver).voice) : ''; };
 
@@ -195,7 +194,7 @@ function updClock() {
   if (barEl) barEl.style.width = Math.round(e / tot * 100) + '%';
   if (totEl) totEl.textContent = mmss(e) + ' of ' + mmss(tot) + ' done';
   if (segEl && segEl.isConnected) [].forEach.call(segEl.children, (sg, i) => { const it = S.pList[i], f = lt(i, S.pIdx) ? 1 : (i === S.pIdx && S.pPhase === 'go' && it ? (it.sec - S.pLeft) / it.sec : 0); sg.firstChild.style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%'; });
-  if (timeEl && timeEl.isConnected) { const cit = S.pList[S.pIdx], wt = S.pOn && !S.pDone && (S.pPhase === 'rest' || S.pPhase === 'ready'); timeEl.textContent = wt ? (S.pHold ? 'Coach is talking' : 'Starts in ' + S.pPre) : (cit ? mmss(cit.sec - S.pLeft) + ' / ' + mmss(cit.sec) : ''); }
+  if (timeEl && timeEl.isConnected) { const cit = S.pList[S.pIdx], wt = S.pOn && !S.pDone && (S.pPhase === 'rest' || S.pPhase === 'ready'); timeEl.textContent = wt ? (S.pHold ? '' : 'Starts in ' + S.pPre) : (cit ? mmss(cit.sec - S.pLeft) + ' / ' + mmss(cit.sec) : ''); }
   if (togEl) { const tgl = (S.pOn && !S.pDone && S.pPhase === 'rest') ? 'Start' : (S.pRun ? 'Pause' : 'Resume'); togEl.textContent = (tgl === 'Pause' ? '❚❚ ' : '▶ ') + tgl; togEl.className = 'big' + (tgl === 'Pause' ? ' run' : ''); togEl.setAttribute('aria-label', tgl); togEl.title = tgl; }
   if (miniClock) miniClock.textContent = mmss(S.pLeft) + ' left';
   if (miniTog) { miniTog.textContent = S.pRun ? '❚❚' : '▶'; miniTog.setAttribute('aria-label', S.pRun ? 'Pause' : 'Resume'); }
@@ -327,11 +326,11 @@ function renderPlayer() {
     const tTi = btn('ptab', 'Coach tips', () => { S.pTab = 1; pts.classList.add('tips'); tTi.classList.add('on'); tSt.classList.remove('on'); });
     tSt.id = 'pTabSteps'; tTi.id = 'pTabTips';
     add(ptb, tSt, hasTips ? tTi : null);
-    add(pts, ptb, sHead('stepsh', 'Steps', pUrl(S.pIdx)), stepsList(pc.s), hasTips ? ctp : null);
+    add(pts, ptb, sHead('stepsh', 'Steps', ''), stepsList(pc.s), hasTips ? ctp : null);
     if (S.pTab === 1 && hasTips) { pts.classList.add('tips'); tTi.classList.add('on'); } else tSt.classList.add('on');
   } else pts.appendChild(el('p', 'soon', 'Watch the coach and copy the move. Keep the ball close and stay on your toes.'));
   const mid = el('div', 'pmid'), vb = el('div', 'vid pvid');
-  const pv2 = video(clip, 'Coach demonstrating ' + m.name); add(vb, pv2, el('span', 'vtag', vtagText(m, b.ver, S.pView))); pauseCtl(pv2); curVid = pv2;
+  const pv2 = video(clip, 'Coach demonstrating ' + m.name); vb.appendChild(pv2); pauseCtl(pv2); curVid = pv2;
   if (S.pPhase === 'rest' && S.pRun) { pv2.loop = true; pv2.playbackRate = vOn ? 0.5 : (S.pSlow ? 0.5 : 1); pv2.defaultPlaybackRate = pv2.playbackRate; setTimeout(() => { const pr = pv2.play(); if (pr && pr.catch) pr.catch(() => {}); }, 30); }
   else if (!S.pRun || S.pPhase !== 'go') { pv2.autoplay = false; pv2.removeAttribute('autoplay'); setTimeout(() => pv2.pause(), 30); }
   pv2.addEventListener('loadedmetadata', () => { if (!(S.pPhase === 'rest')) setSpeed(pv2, null); });
@@ -339,7 +338,7 @@ function renderPlayer() {
   pv2.addEventListener('pause', () => { if (pv2 !== curVid || !pv2.isConnected || !S.pOn || S.pPhase !== 'go') return; if (S.pRun) { S.pRun = false; updClock(); } });
   pv2.addEventListener('play', () => { if (pv2 !== curVid || !S.pOn || S.pDone) return; if (S.pPhase !== 'go') { if (S.pPhase !== 'rest') pv2.pause(); return; } if (!S.pRun) { S.pRun = true; updClock(); } });
   mid.appendChild(vb);
-  if (helper) mid.appendChild(viewTabs(S.pView, viewsFor(m, b.ver), k => { S.pView = k; renderPlayer(); }));
+  if (helper) vb.appendChild(viewTabs(S.pView, viewsFor(m, b.ver), k => { S.pView = k; renderPlayer(); }));
   const side = el('div', 'pside pctl');
   mkTxt = 'Move ' + (S.pIdx + 1) + ' of ' + S.pList.length; mkEl = el('p', 'mk', mkTxt);
   const hrow = el('div', 'phead'), hl = el('div', 'phl'); add(hl, mkEl, el('p', 'pname', m.name));
@@ -383,9 +382,28 @@ function renderPlayer() {
   add(g, pts, mid, side, lst); pw.appendChild(g);
   pw.appendChild(miniPlayer(pv2.poster, m.name, verOfM(m, b.ver).l, vb, tog, nextMove));
   playerBox.appendChild(pw);
+  fitName(pw, vb);
   updClock();
   if (!window.__fast && lsGet('ffsl-tour-player') !== '1' && !tourEl) setTimeout(() => { if (S.pOn && !S.pDone && !tourEl) playerTour(); }, 700);
 }
+
+/* On a phone the video grows or shrinks so the move's name is the last thing on the screen */
+let fitCur = null;
+function fitName(pw, vb) {
+  fitCur = () => {
+    if (!pw.isConnected) return;
+    const d = document;
+    if (window.innerWidth > 900 || d.fullscreenElement || d.webkitFullscreenElement) { vb.style.removeProperty('height'); return; }
+    const pn = pw.querySelector('.pname'); if (!pn) return;
+    const bottom = pn.getBoundingClientRect().bottom - pw.getBoundingClientRect().top + pw.scrollTop;
+    const h = Math.max(300, Math.round(vb.offsetHeight + pw.clientHeight - 16 - bottom));
+    vb.style.setProperty('height', h + 'px', 'important');
+  };
+  fitCur();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitCur && fitCur());
+}
+window.addEventListener('resize', () => { if (fitCur) fitCur(); });
+document.addEventListener('fullscreenchange', () => { if (fitCur) setTimeout(fitCur, 50); });
 
 /* first-time tour of the player, as on the site */
 const TOUR_PLAYER = [
