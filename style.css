@@ -298,7 +298,7 @@ html[data-theme="light"] .mv-fade .tag:not(.Easy):not(.Medium):not(.Hard) { back
 /* ---------- home ---------- */
 .hm { position: relative; padding-top: 6px; }
 .hm > :not(.court) { position: relative; }
-.hm .court { position: absolute; left: -16px; top: -16px; width: calc(100% + 32px); height: 430px; fill: none; stroke: var(--lime); stroke-opacity: .26; stroke-width: 2; pointer-events: none; }
+.hm .court { position: absolute; left: -16px; top: -62px; width: calc(100% + 32px); height: 430px; fill: none; stroke: var(--lime); stroke-opacity: .26; stroke-width: 2; pointer-events: none; }
 .hm .court .spot { fill: var(--lime); fill-opacity: .5; stroke: none; }
 html[data-theme="light"] .hm .court { stroke: #84cc16; stroke-opacity: .55; }
 html[data-theme="light"] .hm .court .spot { fill: #84cc16; fill-opacity: .7; }
