@@ -79,6 +79,8 @@ def test_guest_then_save_account_keeps_progress(open_app, fb):
     page.fill("#acE", "dad@example.com")
     page.fill("#acP", "secret1")
     page.click("#acGo")
+    page.wait_for_selector("text=Account created")
+    page.click("#sParent")                                  # the account now shows in the parent area
     page.wait_for_selector("text=Signed in as")
     assert fb.emails["dad@example.com"][1] == guest_uid
     page.wait_for_timeout(300)
