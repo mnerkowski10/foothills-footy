@@ -239,62 +239,100 @@ def test_footer_has_outline_icons_white_labels_and_logo_in_the_middle(open_app, 
     shot(page, "footer")
 
 
-def test_player_is_the_sites_player(open_app, fb):
+def test_player_shows_the_whole_video_with_a_big_timer(open_app, fb):
     page = open_app(fb, speed=4, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
     add_player(page)
     start_week(page)
     page.wait_for_selector("#play")
-    for b in ("#pX", "#pSet", "#pHelp", "#pVid", "#pBk", "#pTog", "#pNx", "#pSpd", "#pFs"):
-        assert page.locator(b).is_visible(), b
-    # Coach goes first: the move plays while the steps are read, and the player waits for that before the move starts
+    # the start card: the session's name, its moves and the player settings
     st = page.evaluate("window.__ffs.P")
-    assert st["phase"] == "rest" and st["voice"] is True and st["i"] == 0
-    assert "Start" in page.inner_text("#pTog")
-    assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
-    assert page.locator("#play .ppts .steps li").count() >= 1 and page.locator("#play .plist li").count() == 10
-    box = page.locator("#pVid").bounding_box()
-    assert box["height"] > 0.6 * page.viewport_size["height"]           # a big video, like the site
-    assert page.locator("#play .pmb").bounding_box()["y"] < page.viewport_size["height"]
-    # the move's name is the last thing on the phone screen: no Hear it, no level tag, no "Coach is talking"
-    page.wait_for_timeout(300)
-    vh = page.viewport_size["height"]
-    name = page.locator("#play .pname").bounding_box()
-    assert vh - 40 < name["y"] + name["height"] <= vh, name
-    assert page.locator("#play .hearb, #play .vtag").count() == 0
-    assert "Coach is talking" not in page.inner_text("#play")
-    assert page.evaluate("getComputedStyle(document.querySelector('#play')).backgroundColor") == "rgb(10, 10, 10)"
-    assert page.evaluate("document.querySelector('#ffslx').contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20))")
-    shot(page, "player-coach")
-    # the site's "Between moves" settings
-    page.click("#pSet")
-    page.wait_for_selector("#play ~ .psheet, .psheet")
-    assert "Between moves" in page.inner_text(".psheet")
-    page.click(".psheet button:has-text('5 sec')")
+    assert st["phase"] == "start" and st["voice"] is True and st["i"] == 0
+    assert "Week 1" in page.inner_text("#pTitle")
+    assert page.locator("#pList li").count() == 10
+    for label in ("Coach instructions", "Rest time", "Sound", "Video speed"):
+        assert label in page.inner_text("#pSets1"), label
+    page.click("#pSets1 button:has-text('5 sec')")
     assert page.evaluate("window.__ffs.S.set.rest") == 5
-    page.click(".psheet button:has-text('Off')")
-    assert page.evaluate("window.__ffs.P.voice") is False
-    page.click(".psheet .psdone")
-    assert page.locator(".psheet").count() == 0
+    assert page.evaluate("getComputedStyle(document.querySelector('#play')).backgroundColor") == "rgb(10, 10, 10)"
+    shot(page, "player-start")
+    # Coach goes first: the steps are read over the move before it starts
+    page.click("#pGo")
+    page.wait_for_function("window.__ffs.P.phase === 'coach'")
+    assert page.locator("#pCap").is_visible() and "Step " in page.text_content("#pCapN")
+    assert "Move 1 of 10" in page.text_content("#pMv")
+    # the whole 3:4 video shows on a phone, never cropped, with plain black above and below it
+    vw, vh = page.viewport_size["width"], page.viewport_size["height"]
+    col = page.locator("#ffslx .col").bounding_box()
+    assert abs(col["width"] - vw) < 2 and abs(col["height"] - vw * 4 / 3) < 2, col
+    assert page.evaluate("getComputedStyle(document.querySelector('#pV1')).objectFit") == "contain"
+    assert page.evaluate("getComputedStyle(document.querySelector('#pBlur')).opacity") == "0"
+    shot(page, "player-coach")
+    # settings during play pause it until Done
+    page.click("#pSet")
+    assert page.locator("#pSheet").is_visible() and page.evaluate("window.__ffs.P.run") is False
+    page.click("#pSetDone")
+    page.wait_for_function("window.__ffs.P.run === true")
+    # the move: a big seconds timer, white until the last 3 seconds
     skip_rest(page)
     page.wait_for_function("window.__ffs.P.phase === 'go'", timeout=10000)
-    assert "/ 1:00" in page.inner_text("#pTime") and page.get_attribute("#pTog", "aria-label") == "Pause"
-    page.click("#pTog")
-    assert page.evaluate("window.__ffs.P.run") is False and page.get_attribute("#pTog", "aria-label") == "Resume"
-    page.click("#pTog")
-    assert page.evaluate("window.__ffs.P.run") is True
+    assert 45 < int(page.inner_text("#pTnum")) <= 60
+    assert page.locator("#pTnum").bounding_box()["height"] > 100
+    assert page.evaluate("getComputedStyle(document.querySelector('#pTnum')).color") == "rgb(255, 255, 255)"
+    assert page.inner_text("#pNm") and "Next:" in page.inner_text("#pNxt")
     shot(page, "player-go")
-    page.click("#pNx")
-    assert page.evaluate("window.__ffs.P.i") == 1 and page.evaluate("window.__ffs.P.phase") == "rest"
-    page.click("#pBk")
-    assert page.evaluate("window.__ffs.P.i") == 0
-    page.click("#pX")                                                    # X asks before quitting
-    page.wait_for_selector("#qStop")
-    assert "Are you sure you want to quit?" in page.inner_text(".pq")
+    # tap the video for the buttons
+    page.mouse.click(vw / 2, vh / 2)
+    page.wait_for_selector("#pCtl.on")
+    page.click("#pPP")
+    assert page.evaluate("window.__ffs.P.run") is False
     page.click("#qKeep")
-    assert page.locator(".pq").count() == 0 and page.evaluate("window.__ffs.P") is not None
+    assert page.evaluate("window.__ffs.P.run") is True
+    page.mouse.click(vw / 2, vh / 2)
+    page.wait_for_selector("#pCtl.on")
+    page.click("#pNext")
+    assert page.evaluate("window.__ffs.P.i") == 1 and page.evaluate("window.__ffs.P.phase") == "coach"
+    page.click("#pPrev")
+    assert page.evaluate("window.__ffs.P.i") == 0
+    page.click("#pX")                                                    # X pauses, with End session there
+    page.wait_for_selector("#qStop")
+    assert "Paused" in page.inner_text(".pq")
+    page.click("#qKeep")
+    assert page.evaluate("window.__ffs.P") is not None
     page.click("#pX")
     page.click("#qStop")
     page.wait_for_selector("#play", state="detached")
+
+
+def test_player_with_coach_off_rests_then_goes(open_app, fb):
+    page = open_app(fb, speed=8, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    start_week(page)
+    page.wait_for_selector("#play")
+    page.click("#pSets1 [data-k=coach]:has-text('Off')")
+    assert page.evaluate("window.__ffs.P.voice") is False
+    page.click("#pGo")
+    page.wait_for_function("window.__ffs.P.phase === 'rest'")
+    assert "Move 1 of 10" in page.text_content("#pRLab") and page.inner_text("#pRNm")
+    page.wait_for_function("window.__ffs.P.phase === 'go'", timeout=10000)
+    page.click("#pX")
+    page.click("#qStop")
+    page.wait_for_selector("#play", state="detached")
+
+
+def test_player_on_a_computer_keeps_the_whole_video_in_the_middle(open_app, fb):
+    page = open_app(fb, w=1280, h=800, speed=4, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    start_week(page)
+    page.wait_for_selector("#play")
+    page.click("#pGo")
+    skip_rest(page)
+    page.wait_for_function("window.__ffs.P.phase === 'go'", timeout=10000)
+    col = page.locator("#ffslx .col").bounding_box()
+    assert abs(col["height"] - 800) < 2 and abs(col["width"] - 600) < 2 and abs(col["x"] - 340) < 2, col
+    tm, nm = page.locator("#pTimer").bounding_box(), page.locator("#pStrip").bounding_box()
+    assert nm["x"] < col["x"] and tm["x"] + tm["width"] > col["x"] + col["width"]   # name on the left, timer on the right
+    assert page.locator("#pX2").is_visible()
+    shot(page, "player-computer")
 
 
 def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_off(open_app, fb):
@@ -326,9 +364,8 @@ def test_home_is_a_band_a_skill_of_the_week_ticket_this_week_and_where_you_left_
     assert page.locator(".act-r").count() == 1 and name.lower() in page.inner_text(".act-r").lower() and "Today" in page.inner_text(".act-r")
     page.click("#hTrain")
     page.wait_for_selector("#play")
-    assert "Week 1" in page.evaluate("document.querySelector('#play .pbar').textContent")
-    page.click("#pX")
-    page.click("#qStop")
+    assert "Week 1" in page.inner_text("#pTitle")
+    page.click("#pBack")
     page.wait_for_selector("#hSow")
     page.click("[data-tab=train]")                                         # a coach playlist becomes where you left off
     page.click("[data-fav=starter]")
@@ -593,9 +630,7 @@ def test_full_screen_on_a_computer_has_three_columns(open_app, fb):
     assert page.locator("#mVid").count() == 1
     page.click("#mGo")
     page.wait_for_selector("#play")
-    vid, pts, lst = (page.locator(c).bounding_box() for c in ("#pVid", "#play .ppts", "#play .plst"))
-    assert vid["x"] < pts["x"] < lst["x"]                                # the site's computer layout: video | steps | playlist
-    shot(page, "player-full-screen-desktop")
+    assert page.locator("#pGo").is_visible()
 
 
 ONE_LINE = """(() => {   // buttons whose label wraps onto a second line, or doesn't fit
