@@ -767,13 +767,13 @@ function progressView() {
   const per = days.map(d => p.recent.filter(r => r.day === d).reduce((a, r) => a + r.secs, 0));
   const mx = Math.max(60, ...per);
   const got = BADGES.filter(b => p.badges[b.id]).length;
-  const open = BADGES.filter(b => !p.badges[b.id]).map(b => ({ b, ...goalOf(b, p) })).sort((x, y) => y.have / y.need - x.have / x.need)[0];
+  const open = BADGES.filter(b => !p.badges[b.id]).map(b => ({ b, ...goalOf(b, p) })).filter(x => x.have < x.need).sort((x, y) => y.have / y.need - x.have / x.need)[0];
   const moves = new Set(Object.keys(p.moves).map(k => k.split(':')[0])).size;
   const shelf = [...BADGES.filter(b => p.badges[b.id]), ...BADGES.filter(b => !p.badges[b.id])];
   V(`<h1 class="h">${esc(p.name.toUpperCase())}’S <span class="lime">PROGRESS</span></h1>
     ${open ? `<div class="card wt"><span class="wt-i">${SVG(BICON[open.b.icon] || BICON.award)}</span><div class="wt-t"><small class="wt-l">WORKING TOWARD</small><b>${esc(open.b.name.toUpperCase())}</b>
       <div class="wt-bar"><i style="width:${Math.round(open.have / open.need * 100)}%"></i></div><small>${open.have} of ${open.need} ${open.unit} · ${open.need - open.have} to go</small></div></div>`
-      : `<div class="card wt"><span class="wt-i on">${SVG(BICON.award)}</span><div class="wt-t"><small class="wt-l">EVERY BADGE</small><b>ALL ${BADGES.length} EARNED</b><small>Keep training to beat your bests.</small></div></div>`}
+      : got < BADGES.length ? '' : `<div class="card wt"><span class="wt-i on">${SVG(BICON.award)}</span><div class="wt-t"><small class="wt-l">EVERY BADGE</small><b>ALL ${BADGES.length} EARNED</b><small>Keep training to beat your bests.</small></div></div>`}
     <div class="stats"><div class="stat"><b>${p.stats.sessions}</b><span>Sessions</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div><div class="stat"><b>${moves}</b><span>Moves</span></div></div>
     <div class="sec-row"><h2 class="sec-t">BADGES</h2><button class="lnk" id="pAll">All ${BADGES.length}</button></div>
     <div class="bshelf">${shelf.map(b => badgeTile(b, p.badges[b.id])).join('')}</div>
