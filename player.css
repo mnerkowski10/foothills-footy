@@ -154,3 +154,26 @@ html.ffsl-on,html.ffsl-on body{overflow:hidden}
   #ffslx .cap{left:auto;right:max(24px,calc(50% - 50vh * .75 - 360px));top:auto;bottom:40px;width:340px}
   #ffslx .shadeT,#ffslx .shadeB{display:none}
 }
+
+/* TV and wide computer screens (16:10 and wider): the video stays dead center at full height, and the
+   labels fill the space on each side, sized to the screen so they read from the couch. */
+@media (min-aspect-ratio:16/10){
+  #ffslx{--pad:max(24px,3vw);--side:calc(50vw - 37.5vh - var(--pad) - 3vw)}
+  #ffslx .hud{left:var(--pad);width:var(--side);padding-top:var(--pad)}
+  #ffslx .mv{font-size:clamp(18px,2.6vh,34px)}
+  #ffslx .xseg{margin-top:1.4vh}
+  #ffslx .xseg i{height:max(5px,.6vh)}
+  #ffslx .xw{right:var(--pad);top:var(--pad);gap:1vh}
+  #ffslx .xw .cb{width:clamp(42px,5.5vh,64px);height:clamp(42px,5.5vh,64px)}
+  #ffslx .xw .cb svg{width:45%;height:45%}
+  #ffslx .strip{left:var(--pad);width:var(--side);bottom:var(--pad)}
+  #ffslx .lvl{font-size:clamp(13px,1.8vh,22px)}
+  #ffslx .lvl u{width:max(10px,1.2vh);height:max(10px,1.2vh)}
+  #ffslx .nm{font-size:clamp(40px,8vh,110px)}
+  #ffslx .nxt{font-size:clamp(14px,2.2vh,26px);margin-top:1.2vh}
+  #ffslx .timer{right:var(--pad);width:var(--side);bottom:var(--pad)}
+  #ffslx .timer .tnum{font-size:clamp(120px,24vh,300px)}
+  #ffslx .cap{right:var(--pad);width:var(--side);bottom:var(--pad);padding:2.2vh 2.4vh 2vh}
+  #ffslx .cap>.lab,#ffslx .watch .lab{font-size:clamp(12px,1.5vh,18px)}
+  #ffslx .cap p{font-size:clamp(20px,3vh,38px)}
+}
