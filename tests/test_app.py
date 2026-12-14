@@ -258,8 +258,8 @@ def test_player_shows_the_whole_video_with_a_big_timer(open_app, fb):
     # Coach goes first: the steps are read over the move before it starts
     page.click("#pGo")
     page.wait_for_function("window.__ffs.P.phase === 'coach'")
-    assert page.locator("#pCap").is_visible() and "Step " in page.inner_text("#pCapN")
-    assert "Move 1 of 10" in page.inner_text("#pMv")
+    assert page.locator("#pCap").is_visible() and "Step " in page.text_content("#pCapN")
+    assert "Move 1 of 10" in page.text_content("#pMv")
     # the whole 3:4 video shows on a phone, never cropped, with plain black above and below it
     vw, vh = page.viewport_size["width"], page.viewport_size["height"]
     col = page.locator("#ffslx .col").bounding_box()
@@ -312,7 +312,7 @@ def test_player_with_coach_off_rests_then_goes(open_app, fb):
     assert page.evaluate("window.__ffs.P.voice") is False
     page.click("#pGo")
     page.wait_for_function("window.__ffs.P.phase === 'rest'")
-    assert "Move 1 of 10" in page.inner_text("#pRLab") and page.inner_text("#pRNm")
+    assert "Move 1 of 10" in page.text_content("#pRLab") and page.inner_text("#pRNm")
     page.wait_for_function("window.__ffs.P.phase === 'go'", timeout=10000)
     page.click("#pX")
     page.click("#qStop")
