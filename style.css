@@ -465,7 +465,7 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 .wt-bar i { display: block; height: 100%; border-radius: 9px; background: var(--lime); }
 .sec-row { display: flex; align-items: baseline; justify-content: space-between; }
 .sec-row .lnk { background: none; border: 0; color: var(--acc); font-weight: 800; font-size: 13px; padding: 8px 0 8px 12px; text-decoration: none; }
-.bshelf { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px 12px; padding: 0 16px 4px; scrollbar-width: none; }
+.bshelf { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; margin: 0 -16px 12px; padding: 0 16px 4px; scrollbar-width: none; }
 .bshelf::-webkit-scrollbar { display: none; }
 .bshelf .badge { flex: 0 0 96px; scroll-snap-align: start; }
 
