@@ -399,6 +399,7 @@ function home() {
         <span class="pips">${Array.from({ length: SKILL_WEEK_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></span></button>
       <div class="tk-cut" aria-hidden="true"></div>
       <button class="btn main big tk-go" id="hGo" aria-label="Practice ${esc(m.name)} for 1 minute">${ICON.play}<span>Practice it</span></button></div>
+    ${instCard()}
     <div class="act"><div class="act-h"><h2>My activity</h2>${sk >= 2 ? `<span class="act-sk">${SVG(BICON.flame)}${sk}-day streak</span>` : ''}</div>
       ${p.recent.length ? `<div class="act-l">${p.recent.slice(0, 3).map(actRow).join('')}</div>` : '<p class="act-e">No sessions yet. Start one and it shows up here.</p>'}</div>
     <button class="lo" id="hTrain" aria-label="${esc(lo.k)}: ${esc(lo.aria)}. Start">
@@ -410,6 +411,7 @@ function home() {
   $('#hSow').onclick = () => moveView(s.id, s.v, () => route(), sowQ, 'Skill of the week');
   $('#hGo').onclick = () => startSession({ kind: 'move', ref: s.id + ':' + s.v, name: m.name, items: [{ id: s.id, v: s.v, secs: 60 }] });
   $('#hTrain').onclick = () => startSession(lo.sess);
+  wireInstCard();
 }
 
 function listView(f) {   // a coach playlist or a plan week, before you start
@@ -790,8 +792,83 @@ function progressView() {
   };
 }
 
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+/* ---------- add to home screen ---------- */
+// Android and computers with Chrome or Edge get the browser's own Install button. iPhone has none, so the guide shows the taps.
+// The club site links here with ?install=1, which opens the guide straight away.
+let installEvt = null, guideOpen = false;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function platform() {
+  const ua = navigator.userAgent, inApp = /FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\//.test(ua);
+  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    if (inApp) return 'ios-app';
+    if (/CriOS/.test(ua)) return 'ios-chrome';
+    return /FxiOS|EdgiOS|OPiOS|GSA\//.test(ua) ? 'ios-other' : 'ios-safari';
+  }
+  if (/Android/.test(ua)) return inApp ? 'and-app' : 'android';
+  return 'computer';
+}
+const IG = {   // small drawings of the buttons people look for
+  dots: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  kebab: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true" class="o"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>',
+  add: '<svg viewBox="0 0 24 24" aria-hidden="true" class="o"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true" class="o"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7.5v6.5M9.2 11.4 12 14.2l2.8-2.8M10.5 18.5h3"/></svg>',
+};
+const ig = k => `<span class="ig">${IG[k]}</span>`;
+const steps = list => `<ol class="ist">${list.map((s, i) => `<li><span class="ist-n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>`;
+function guideBody() {
+  const pf = platform(), sep = '<p class="sub ist-note">Your iPhone keeps home screen apps apart from the browser, so open Skills &amp; Drills from your home screen and sign in there.</p>';
+  const copy = '<button class="btn big" id="iCopy">Copy the link</button>';
+  if (installEvt) return `<p class="sub">One tap and Skills &amp; Drills sits on your ${pf === 'computer' ? 'computer' : 'home screen'}, opening full screen like any other app.</p>
+    <button class="btn main big" id="iGo">${pf === 'computer' ? 'Install on this computer' : 'Install the app'}</button>`;
+  return {
+    'ios-safari': `<p class="sub">Three taps in Safari and it opens full screen, like any other app.</p>
+      ${steps([`Tap ${ig('dots')} next to the address bar, then tap <b>Share</b> ${ig('share')}. On older iPhones, tap ${ig('share')} at the bottom of the screen.`,
+        `Scroll down and tap <b>Add to Home Screen</b> ${ig('add')}.`, 'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.'])}${sep}`,
+    'ios-chrome': `<p class="sub">Three taps in Chrome and it opens full screen, like any other app.</p>
+      ${steps([`Tap <b>Share</b> ${ig('share')} at the top right, next to the address.`, `Scroll down and tap <b>Add to Home Screen</b> ${ig('add')}.`, 'Tap <b>Add</b>.'])}${sep}`,
+    'ios-other': `<p class="sub">Safari is the surest way to add it on an iPhone.</p>
+      ${steps(['Copy the link below.', 'Open <b>Safari</b>, paste it in the address bar and go.', `Tap ${ig('dots')}, then <b>Share</b> ${ig('share')}, then <b>Add to Home Screen</b> ${ig('add')}.`])}${copy}`,
+    'ios-app': `<p class="sub">This page opened inside another app, which can’t add it to your home screen. Open it in Safari first.</p>
+      ${steps(['Copy the link below.', 'Open <b>Safari</b>, paste it in the address bar and go.', `Tap ${ig('dots')}, then <b>Share</b> ${ig('share')}, then <b>Add to Home Screen</b> ${ig('add')}.`])}${copy}`,
+    android: `<p class="sub">Three taps and it opens full screen, like any other app.</p>
+      ${steps([`Tap the menu ${ig('kebab')} at the top right of the browser.`, 'Tap <b>Install app</b> or <b>Add to Home screen</b>.', 'Tap <b>Install</b>.'])}`,
+    'and-app': `<p class="sub">This page opened inside another app, which can’t add it to your home screen.</p>
+      ${steps([`Tap the menu ${ig('kebab')} at the top right.`, 'Tap <b>Open in Chrome</b> or <b>Open in browser</b>.', `In Chrome, tap ${ig('kebab')} again, then <b>Install app</b>.`])}`,
+    computer: `<p class="sub">It works best on a phone or tablet. To put it on this computer:</p>
+      ${steps(['<b>Chrome or Edge:</b> click the install icon at the right end of the address bar.', '<b>Safari on a Mac:</b> choose <b>File</b>, then <b>Add to Dock</b>.'])}`,
+  }[pf];
+}
+function installGuide() {
+  guideOpen = true;
+  sheet(`<div class="ig-hd">${ig('phone')}<h2>ADD IT TO YOUR <span class="lime">HOME SCREEN</span></h2></div>
+    <div id="iBody">${guideBody()}</div>
+    <button class="btn big" id="iNo" style="margin-top:12px">${installEvt ? 'Not now' : 'Done'}</button>`);
+  wireGuide();
+}
+function wireGuide() {
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#iNo', () => { lsSet('ffsInstX', 1); guideClose(); });
+  on('#iGo', async () => { const ev = installEvt; ev.prompt(); const r = await ev.userChoice.catch(() => ({})); installEvt = null; if (r.outcome === 'accepted') instDone(); else guideClose(); });
+  on('#iCopy', async e => { const url = location.origin + location.pathname, b = e.currentTarget;
+    try { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; } catch (err) { b.textContent = url.replace(/^https?:\/\//, ''); b.style.fontSize = '13px'; } });
+}
+function guideClose() { guideOpen = false; sheetClose(); if (TAB === 'home' && $('#hInst')) $('#hInst').remove(); }
+function instDone() { lsSet('ffsInstX', 1); guideClose(); toast('Added. Look for it on your home screen'); }
+const showInstCard = () => !isStandalone() && !lsGet('ffsInstX', 0) && (platform() !== 'computer' || installEvt);
+const instCard = () => showInstCard() ? `<div class="inst" id="hInst">${ig('phone')}<span class="inst-tx"><b>Get the app</b><small>Add it to your home screen for one-tap training.</small></span>
+  <button class="btn main" id="hInstGo">Show me</button><button class="ib inst-x" id="hInstX" aria-label="Hide this">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>` : '';
+function wireInstCard() {
+  if (!$('#hInst')) return;
+  $('#hInstGo').onclick = installGuide;
+  $('#hInstX').onclick = () => { lsSet('ffsInstX', 1); $('#hInst').remove(); };
+}
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e;
+  if (guideOpen && $('#iBody')) { $('#iBody').innerHTML = guideBody(); $('#iNo').textContent = 'Not now'; wireGuide(); }   // the browser was ready a moment later
+  else if (TAB === 'home' && !$('#hInst') && $('.hb .act') && showInstCard()) { $('.hb .act').insertAdjacentHTML('beforebegin', instCard()); wireInstCard(); }
+});
+window.addEventListener('appinstalled', () => { installEvt = null; if (guideOpen) instDone(); else { lsSet('ffsInstX', 1); if ($('#hInst')) $('#hInst').remove(); } });
 const LOCK = SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
 function settingsView(keep) {
   const P1 = cur(), opt = Object.assign({ coach: true, sound: true, slow: false }, lsGet('ffsl-opt') || {});
@@ -833,19 +910,18 @@ function settingsView(keep) {
   par.onkeyup = stop;
 }
 function parentSheet() {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const standalone = isStandalone();
   sheet(`<h2>Parent area</h2>
     <div class="card">${hasAccount()
       ? `<p style="margin-top:0">Signed in as <b>${esc(S.auth.email)}</b></p><p class="sub">Sign in with the same email on another phone or tablet to get everything back.</p><button class="btn" id="sOut">Sign out</button>`
       : `<p style="margin-top:0"><b>You’re using Foothills Skills &amp; Drills as a guest.</b></p><p class="sub">Create an account to keep every player’s progress if you change phones.</p>
          <div class="row"><button class="btn main" id="sMake">Create account</button><button class="btn" id="sIn">Sign in</button></div>
          <button class="lnk" id="sOut" style="margin-top:10px">Start over</button>`}</div>
-    ${standalone ? '' : `<div class="card"><b>Get the app</b>${installEvt ? '<button class="btn main big" id="sInstall" style="margin-top:10px">Install Skills &amp; Drills</button>'
-      : '<p class="sub" style="margin:8px 0 0"><b>iPhone or iPad:</b> tap the Share button, then “Add to Home Screen”.<br><b>Android:</b> open the browser menu, then “Install app” or “Add to Home screen”.</p>'}</div>`}
+    ${standalone ? '' : `<div class="card"><b>Get the app</b><p class="sub" style="margin:6px 0 10px">Put Skills &amp; Drills on your home screen so it opens like any other app.</p><button class="btn main big" id="sInstall">Add to home screen</button></div>`}
     <button class="btn big" data-close>Done</button>`);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#sOut', signOutAsk); on('#sMake', () => accountSheet('create')); on('#sIn', () => accountSheet('in'));
-  on('#sInstall', async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; sheetClose(); });
+  on('#sInstall', installGuide);
 }
 
 /* ---------- Coach's voice ---------- */
@@ -929,10 +1005,12 @@ async function boot() {
   await Promise.all([minShow, sync]);
   $('#app').hidden = false;
   route();
+  const q = new URLSearchParams(location.search);
+  if (q.has('install')) { q.delete('install'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); if (!isStandalone()) installGuide(); }
   const sp = $('#splash'); sp.classList.add('out'); setTimeout(() => sp.remove(), 500);
 }
 boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // for tests
-window.__ffs = { S, route, record: (...a) => record(...a), get P() { return playerState(); } };
+window.__ffs = { S, route, installGuide, platform, record: (...a) => record(...a), get P() { return playerState(); } };
