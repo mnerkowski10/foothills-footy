@@ -12,6 +12,7 @@ const meClip = (m, v) => v.me || (m.fp && v.l === 'Easy' ? m.fp : '');   // the 
 
 const I_SET = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg>';
 const I_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const I_TV = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>';
 const I_BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 const I_PREV = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M18 6 9 12l9 6z" fill="#fff"/><path d="M6 6v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const I_NEXT = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="m6 6 9 6-9 6z" fill="#fff"/><path d="M18 6v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
@@ -28,7 +29,7 @@ const ROWS = [
   ['slow', 'Video speed', [[false, 'Normal'], [true, 'Slow']]],
 ];
 
-let root = null, items = [], N = 0, onEnd = null, onRestPick = null, title = '';
+let root = null, items = [], N = 0, onEnd = null, onRestPick = null, onTv = null, title = '';
 const S = { on: false, i: 0, phase: 'start', left: 0, total: 0, run: false, k: -1, view: 'coach', paused: false, worked: [] };
 let vA = null, vB = null, aud = null, ac = null, raf = 0, last = 0, cdT = [], hideT = 0, doneT = 0;
 let sheetPaused = false, pendingSwitch = false, wl = null;
@@ -41,7 +42,7 @@ export function startPlayer(list, name, end, opts) {
   if (!list || !list.length) return;
   opts = opts || {};
   Object.assign(OPT, lsGet('ffsl-opt') || {});   // Settings may have changed them since the page loaded
-  onRestPick = opts.onRest || null;
+  onRestPick = opts.onRest || null; onTv = opts.onTv || null;
   if ([5, 10, 20].indexOf(opts.rest) !== -1) OPT.rest = opts.rest;
   onEnd = end; title = name || 'Session';
   items = list.map(x => {
@@ -96,7 +97,7 @@ function build() {
   <div class="ctl" id="pCtl"><div class="crow"><button class="sm" id="pPrev" aria-label="Previous move">${I_PREV}</button>
     <button class="big" id="pPP" aria-label="Pause">${I_PAUSE}</button><button class="sm" id="pNext" aria-label="Next move">${I_NEXT}</button></div>
     <div class="vw"><button class="on" data-v="coach">Coach view</button><button data-v="me">My view</button><button id="pSnd"></button></div></div>
-  <div class="xstart" id="pStart"><div class="sbar"><button class="cb" id="pBack" aria-label="Back">${I_BACK}</button></div>
+  <div class="xstart" id="pStart"><div class="sbar"><button class="cb" id="pBack" aria-label="Back">${I_BACK}</button>${onTv ? `<button class="tvb" id="pTv">${I_TV}<span>Watch on TV</span></button>` : ''}</div>
     <div class="sbody"><span class="lab">Session</span><h1 class="bb" id="pTitle"></h1><p class="sdesc" id="pDesc"></p><ol id="pList"></ol>
     <div class="sets" id="pSets1"></div><button class="pill l" id="pGo">Start session</button></div></div>
   <div class="xsheet" id="pSheet"><div><span class="lab">Settings</span><div class="sets" id="pSets2"></div><button class="pill l" id="pSetDone">Done</button></div></div>
@@ -124,6 +125,7 @@ function wire() {
   });
   $('pGo').onclick = begin;
   $('pBack').onclick = () => stopPlayer(false);
+  if (onTv) $('pTv').onclick = () => onTv();
   $('pX').onclick = $('pX2').onclick = () => setPause(true);
   $('qKeep').onclick = () => setPause(false);
   $('qStop').onclick = () => stopPlayer(false);

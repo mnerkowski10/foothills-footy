@@ -21,7 +21,7 @@ const sessMins = items => Math.round(items.reduce((a, it) => a + it.secs, 0) / 6
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2400); }
 function sheet(html) { $('#sheetBody').onclick = null; $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; }
-function sheetClose() { $('#sheet').hidden = true; $('#sheetBody').innerHTML = ''; }
+function sheetClose() { $('#sheet').hidden = true; $('#sheet').classList.remove('top'); $('#sheetBody').innerHTML = ''; }
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) sheetClose(); });
 function busy(b, on, label) { if (!b) return; if (on) { b.dataset.l = b.textContent; b.textContent = label || 'One moment…'; b.disabled = true; } else { b.textContent = b.dataset.l || b.textContent; b.disabled = false; } }
 
@@ -863,6 +863,29 @@ function wireInstCard() {
   $('#hInstGo').onclick = installGuide;
   $('#hInstX').onclick = () => { lsSet('ffsInstX', 1); $('#hInst').remove(); };
 }
+/* ---------- watch on TV: mirror the phone to the TV ---------- */
+// The phone stays signed in, so the session saves to the player as usual. A TV sign-in code can come later with accounts.
+const TVI = { tv: '<svg viewBox="0 0 24 24" aria-hidden="true" class="o"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>',
+  mirror: '<svg viewBox="0 0 24 24" aria-hidden="true" class="o"><rect x="3" y="4" width="13" height="10" rx="1.5"/><rect x="8" y="10" width="13" height="10" rx="1.5"/></svg>',
+  cast: '<svg viewBox="0 0 24 24" aria-hidden="true" class="o"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M3 13a7 7 0 0 1 7 7M3 17a3 3 0 0 1 3 3"/><circle cx="3.6" cy="20" r=".6"/></svg>' };
+const tvi = k => `<span class="ig">${TVI[k]}</span>`;
+function tvSheet(over) {
+  const p = cur(), pf = platform(), apple = pf.startsWith('ios') || /Macintosh/.test(navigator.userAgent);
+  const ios = `<div class="tv-sec"><b class="tv-h">iPhone or iPad to Apple TV or an AirPlay TV</b>${steps([
+    'Join the phone and the TV to the same Wi-Fi.',
+    `Swipe down from the top right corner and tap <b>Screen Mirroring</b> ${tvi('mirror')}.`,
+    'Pick your TV. If the TV shows a code, type it on the phone.'])}</div>`;
+  const and = `<div class="tv-sec"><b class="tv-h">Android to Chromecast or Google TV</b>${steps([
+    'Join the phone and the TV to the same Wi-Fi.',
+    `Swipe down twice from the top and tap <b>Cast</b> ${tvi('cast')}. On Samsung it is called <b>Smart View</b>.`,
+    'Pick your TV.'])}</div>`;
+  sheet(`<div class="ig-hd">${tvi('tv')}<h2>WATCH ON <span class="lime">YOUR TV</span></h2></div>
+    <p class="sub">Show this phone on the TV, so Coach’s videos play big while you train.${p ? ` The session still saves to ${esc(p.name)} on this phone.` : ''}</p>
+    ${pf === 'android' || pf === 'and-app' ? and + ios : ios + and}
+    <p class="sub ist-note">No casting at home? Plug a laptop into the TV with an HDMI cable and open the app there. To stop mirroring, open the same menu on the phone and tap <b>Stop</b>.</p>
+    <button class="btn big" data-close style="margin-top:14px">Done</button>`);
+  $('#sheet').classList.toggle('top', !!over);
+}
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); installEvt = e;
   if (guideOpen && $('#iBody')) { $('#iBody').innerHTML = guideBody(); $('#iNo').textContent = 'Not now'; wireGuide(); }   // the browser was ready a moment later
@@ -883,9 +906,11 @@ function settingsView(keep) {
       <div class="st-r"><span class="tx"><b>Sound</b><small>Coach’s voice and beeps</small></span>${tg('sSnd', opt.sound, 'Sound')}</div></div>
     <div class="card"><div class="st-r first"><span class="tx"><b>Look</b><small>Only changes this phone</small></span>
       <div class="seg sm" id="sTheme">${[['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div></div></div>
+    <button class="card st-tv" id="sTv"><span class="st-lock">${TVI.tv}</span><span class="tx"><b>Watch on TV</b><small>Show the videos on a big screen</small></span><span class="go">${SVG('<path d="M9 5l7 7-7 7"/>')}</span></button>
     <button class="card st-par" id="sParent"><span class="st-lock">${LOCK}</span><span class="tx"><b>Parent area</b><small>Account, sign out, get the app</small></span><span class="st-hold">Hold to open</span><i class="st-fill"></i></button>
     <p class="sub" style="text-align:center;margin-top:24px">Videos and coaching by Foothills Futsal.</p>`, keep);
   $('#view').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { S.cur = b.dataset.pk; saveAll(); chrome(true); settingsView(true); });
+  $('#sTv').onclick = () => tvSheet();
   $('#sAdd').onclick = () => { sheet(`<h2>Add a player</h2>${playerForm()}`); wirePlayerForm(null, () => { sheetClose(); toast('Player added'); route(); }); };
   $('#sEdit').onclick = () => {
     if (S.players.length === 1) return editPlayerSheet(S.players[0]);
@@ -954,7 +979,7 @@ function startSession(sess) {
   voice.stop();
   P = sess;
   startPlayer(sess.items.map(it => ({ id: it.id, ver: it.v, sec: it.secs })), sess.name, (full, worked) => finish(sess, full, worked),
-    { rest: S.set.rest || 10, onRest: n => { S.set.rest = n; saveAll(); } });
+    { rest: S.set.rest || 10, onRest: n => { S.set.rest = n; saveAll(); }, onTv: () => tvSheet(true) });
 }
 function finish(sess, full, worked) {
   P = null;
@@ -1013,4 +1038,4 @@ boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // for tests
-window.__ffs = { S, route, installGuide, platform, record: (...a) => record(...a), get P() { return playerState(); } };
+window.__ffs = { S, route, installGuide, platform, tvSheet, record: (...a) => record(...a), get P() { return playerState(); } };

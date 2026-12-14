@@ -113,7 +113,8 @@ html.ffsl-on,html.ffsl-on body{overflow:hidden}
 /* start card */
 #ffslx .xstart{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 28px);background:linear-gradient(0deg,rgba(0,0,0,.95) 40%,rgba(0,0,0,.4));transition:opacity .4s}
 #ffslx .xstart.off{opacity:0;pointer-events:none}
-#ffslx .sbar{display:flex}
+#ffslx .sbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#ffslx .tvb{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:99px;background:rgba(10,10,10,.55);border:1px solid rgba(255,255,255,.18);color:#fff;font:700 14px Montserrat,system-ui,sans-serif;white-space:nowrap}
 #ffslx .sbody{margin-top:auto;padding-top:24px;width:100%;max-width:520px}
 #ffslx .sbody>.lab{color:var(--l)}
 #ffslx .xstart h1{margin:10px 0 6px;font-size:clamp(46px,12vw,80px);font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;letter-spacing:.01em;color:#fff}
