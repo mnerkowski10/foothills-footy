@@ -57,12 +57,12 @@ def _media(ctx):
 
 @pytest.fixture
 def open_app(browser, server):
-    """open_app(fb=None, w=390, h=844, storage=None, speed=1) -> page. fb None means Firebase can't be reached."""
+    """open_app(fb=None, w=390, h=844, storage=None, speed=1, path="/index.html", ua=None) -> page. fb None means Firebase can't be reached."""
     ctxs = []
 
-    def _open(fb=None, w=390, h=844, storage=None, speed=1, ctx=None):
+    def _open(fb=None, w=390, h=844, storage=None, speed=1, ctx=None, path="/index.html", ua=None):
         if ctx is None:
-            ctx = browser.new_context(viewport={"width": w, "height": h}, has_touch=True, device_scale_factor=2)
+            ctx = browser.new_context(viewport={"width": w, "height": h}, has_touch=True, device_scale_factor=2, **({"user_agent": ua} if ua else {}))
             ctxs.append(ctx)
             _media(ctx)
             for host in ("identitytoolkit.googleapis.com", "securetoken.googleapis.com", "firestore.googleapis.com"):
@@ -73,7 +73,7 @@ def open_app(browser, server):
         page = ctx.new_page()
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
-        page.goto(server + "/index.html")
+        page.goto(server + path)
         page.wait_for_selector("#app:not([hidden])")
         return page
 

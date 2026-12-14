@@ -799,3 +799,70 @@ def test_settings_players_edit_session_player_and_parent_area(open_app, fb):
     page.wait_for_selector("#sheetBody #sMake")
     assert "Parent area" in page.inner_text("#sheetBody")
     assert not page.errors
+
+
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+IPHONE_CHROME = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.156 Mobile/15E148 Safari/604.1"
+IPHONE_INSTAGRAM = IPHONE.replace("Safari/604.1", "Instagram 380.0.0.0 (iPhone15,2; iOS 18_5; en_US)")
+ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36"
+FAKE_PROMPT = """(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); window.__asked = 0;
+  e.prompt = () => { window.__asked++; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); })()"""
+
+
+def test_install_link_opens_the_guide_on_an_iphone(open_app, fb):
+    page = open_app(fb, w=360, h=740, path="/index.html?install=1", ua=IPHONE)
+    page.wait_for_selector(".ist")
+    body = page.inner_text("#sheetBody")
+    assert "HOME SCREEN" in body.upper() and "Add to Home Screen" in body and "Open as Web App" in body and "sign in there" in body
+    assert page.locator("#iGo").count() == 0 and "install" not in page.url             # the flag comes off the address
+    assert page.evaluate(ONE_LINE) == []
+    shot(page, "install-iphone-safari")
+    page.click("#iNo")
+    assert page.locator("#sheet").is_hidden()
+    assert not page.errors
+
+
+def test_install_guide_in_iphone_chrome_and_inside_instagram(open_app, fb):
+    page = open_app(fb, w=360, h=740, path="/index.html?install=1", ua=IPHONE_CHROME)
+    page.wait_for_selector(".ist")
+    assert "at the top right" in page.inner_text("#sheetBody") and page.locator("#iCopy").count() == 0
+    page = open_app(fb, w=360, h=740, path="/index.html?install=1", ua=IPHONE_INSTAGRAM)
+    page.wait_for_selector(".ist")
+    assert "Safari" in page.inner_text("#sheetBody") and page.locator("#iCopy").is_visible()
+    assert page.evaluate(ONE_LINE) == []
+    shot(page, "install-instagram")
+    assert not page.errors
+
+
+def test_android_gets_the_install_button_and_the_home_card_hides(open_app, fb):
+    page = open_app(fb, w=360, h=740, ua=ANDROID, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.wait_for_selector("#hInst")                                     # Android with no install prompt yet: the card shows the menu steps
+    assert page.evaluate(ONE_LINE) == []
+    page.click("#hInstGo")
+    assert "Install app" in page.inner_text("#sheetBody") and page.locator("#iGo").count() == 0
+    page.evaluate(FAKE_PROMPT)                                           # the browser is ready: the steps turn into one button
+    page.wait_for_selector("#iGo")
+    assert page.inner_text("#iNo") == "Not now" and page.evaluate(ONE_LINE) == []
+    shot(page, "install-android")
+    page.click("#iGo")
+    page.wait_for_selector("#sheet", state="hidden")
+    assert page.evaluate("window.__asked") == 1 and page.locator("#hInst").count() == 0
+    page.reload()
+    page.wait_for_selector("#hSow")
+    assert page.locator("#hInst").count() == 0                           # stays hidden once installed or dismissed
+    assert not page.errors
+
+
+def test_install_card_x_and_no_card_on_a_plain_computer(open_app, fb):
+    page = open_app(fb, w=360, h=740, ua=ANDROID, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.click("#hInstX")
+    assert page.locator("#hInst").count() == 0
+    page.click("[data-tab=settings]"); page.click("[data-tab=home]")
+    assert page.locator("#hInst").count() == 0
+    page = open_app(fb, w=1280, h=800, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page)
+    page.wait_for_selector("#hSow")
+    assert page.locator("#hInst").count() == 0                           # a computer with no install option: nothing to show
+    assert not page.errors

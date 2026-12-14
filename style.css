@@ -500,3 +500,24 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 .st-hold { font-size: 12px; font-weight: 800; color: var(--acc); white-space: nowrap; position: relative; z-index: 1; }
 .st-fill { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--lime); }
 .st-par.holding .st-fill { width: 100%; transition: width 1.2s linear; }
+
+/* ---------- add to home screen: the guide and the home card ---------- */
+.ig { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ib-bg); border: 1px solid var(--ib-line); vertical-align: middle; margin: -3px 1px 0; }
+.ig svg { width: 16px; height: 16px; fill: var(--lime); stroke: none; }
+.ig svg.o { fill: none; stroke: var(--lime); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ig-hd { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.ig-hd .ig { width: 44px; height: 44px; border-radius: 12px; margin: 0; flex: none; }
+.ig-hd .ig svg { width: 24px; height: 24px; }
+.ig-hd h2 { margin: 0; line-height: 1.05; }
+.ist { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; gap: 12px; }
+.ist li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.75; font-size: 15px; }
+.ist-n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--lime); color: #0a0a0a; font-weight: 800; font-size: 14px; display: grid; place-items: center; margin-top: 1px; line-height: 1; }
+.ist-note { font-size: 13px; margin: 10px 0 0; }
+#iCopy { margin-top: 12px; }
+.inst { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--lime); border-radius: 14px; padding: 10px 4px 10px 14px; margin: 14px 0 16px; }
+.inst-tx { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.inst-tx b { font-size: 15px; }
+.inst-tx small { color: var(--mut); font-size: 12.5px; line-height: 1.35; }
+.inst .btn { padding: 9px 14px; font-size: 14px; flex: none; }
+.inst .inst-x { width: 36px; height: 36px; border: 0; background: none; }
+.inst .inst-x svg { width: 18px; height: 18px; stroke: var(--mut); }
