@@ -856,7 +856,7 @@ function wireGuide() {
 function guideClose() { guideOpen = false; sheetClose(); if (TAB === 'home' && $('#hInst')) $('#hInst').remove(); }
 function instDone() { lsSet('ffsInstX', 1); guideClose(); toast('Added. Look for it on your home screen'); }
 const showInstCard = () => !isStandalone() && !lsGet('ffsInstX', 0) && (platform() !== 'computer' || installEvt);
-const instCard = () => showInstCard() ? `<div class="inst" id="hInst">${ig('phone')}<span class="inst-tx"><b>Get the app</b><small>Add it to your home screen for one-tap training.</small></span>
+const instCard = () => showInstCard() ? `<div class="inst" id="hInst"><span class="inst-tx"><b>Get the app</b><small>Add it to your home screen.</small></span>
   <button class="btn main" id="hInstGo">Show me</button><button class="ib inst-x" id="hInstX" aria-label="Hide this">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>` : '';
 function wireInstCard() {
   if (!$('#hInst')) return;
