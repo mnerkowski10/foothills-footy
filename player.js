@@ -116,7 +116,9 @@ function wire() {
     if (b) { const row = ROWS.find(r => r[0] === b.dataset.k); setOpt(b.dataset.k, row[2][+b.dataset.j][0]); return; }
     const vb = e.target.closest('.vw [data-v]');
     if (vb) { pickView(vb.dataset.v); return; }
-    if (e.target.closest('button') || e.target.closest('.xsheet') || e.target.closest('.xstart') || S.phase === 'start') return;
+    // read the tap's path, not e.target: a button's icon can be swapped (pause/play) before this runs
+    const path = e.composedPath();
+    if (path.some(n => n.tagName === 'BUTTON' || (n.classList && (n.classList.contains('xsheet') || n.classList.contains('xstart')))) || S.phase === 'start') return;
     $('pCtl').classList.contains('on') ? hideCtl() : showCtl();
   });
   $('pGo').onclick = begin;
