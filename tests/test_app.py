@@ -715,8 +715,10 @@ def test_rest_times_fit_on_one_row_and_the_skills_icon_is_a_ball(open_app, fb):
     assert chips.nth(1).get_attribute("aria-label") == "10 seconds"
     page.click("#sRest [data-r='10']")
     assert page.locator("#sRest [data-r='10']").get_attribute("aria-pressed") == "true"
-    # the ball icon has filled patches
+    # the ball is the site's own soccer ball icon, and Train is a filled tall cone in the same style
     assert page.locator("[data-tab=skills] svg .fl").count() == 1
+    assert page.get_attribute("[data-tab=skills] svg .fl", "d").startswith("M12 2C6.48 2 2 6.48")
+    assert page.locator("[data-tab=train] svg .fl").count() == 1
     shot(page, "rest-times-one-row")
     assert not page.errors
 
