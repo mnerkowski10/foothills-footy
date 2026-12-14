@@ -753,58 +753,99 @@ function addMovesView(have, onAdd, onClose) {   // tick moves from the library, 
   draw();
 }
 
+const GOALS = {   // how far along each badge is: [have, need, unit]
+  first: p => [p.stats.sessions, 1, 'session'], s5: p => [p.stats.sessions, 5, 'sessions'], s25: p => [p.stats.sessions, 25, 'sessions'],
+  streak3: p => [p.stats.best, 3, 'days in a row'], streak7: p => [p.stats.best, 7, 'days in a row'],
+  min60: p => [mins(p.stats.secs), 60, 'minutes'], week1: p => [p.weeks.w1 || 0, PLAN_TIMES, 'week 1 sessions'],
+  plan: p => [p.weeks.w4 || 0, PLAN_TIMES, 'week 4 sessions'], combo: p => [Object.keys(p.moves).some(k => k.startsWith('combo-')) ? 1 : 0, 1, 'combo'],
+};
+const goalOf = (b, p) => { const [h, n, u] = (GOALS[b.id] || (() => [0, 1, '']))(p); return { have: Math.min(h, n), need: n, unit: u }; };
+const mostMoves = p => Math.max(p.stats.most || 0, 0, ...p.recent.map(r => r.n || 0));
 function progressView() {
   const p = cur(), t = dayKey();
   const days = Array.from({ length: 7 }, (_, i) => dayAdd(t, i - 6));
   const per = days.map(d => p.recent.filter(r => r.day === d).reduce((a, r) => a + r.secs, 0));
   const mx = Math.max(60, ...per);
-  const top = Object.entries(p.moves).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
   const got = BADGES.filter(b => p.badges[b.id]).length;
+  const open = BADGES.filter(b => !p.badges[b.id]).map(b => ({ b, ...goalOf(b, p) })).sort((x, y) => y.have / y.need - x.have / x.need)[0];
+  const moves = new Set(Object.keys(p.moves).map(k => k.split(':')[0])).size;
+  const shelf = [...BADGES.filter(b => p.badges[b.id]), ...BADGES.filter(b => !p.badges[b.id])];
   V(`<h1 class="h">${esc(p.name.toUpperCase())}’S <span class="lime">PROGRESS</span></h1>
-    <div class="stats"><div class="stat"><b>${streakNow(p)}</b><span>Day streak</span></div><div class="stat"><b>${thisWeek(p)}</b><span>This week</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div>
-      <div class="stat"><b>${p.stats.sessions}</b><span>Sessions</span></div><div class="stat"><b>${p.stats.best}</b><span>Best streak</span></div><div class="stat"><b>${got}/${BADGES.length}</b><span>Badges</span></div></div>
+    ${open ? `<div class="card wt"><span class="wt-i">${SVG(BICON[open.b.icon] || BICON.award)}</span><div class="wt-t"><small class="wt-l">WORKING TOWARD</small><b>${esc(open.b.name.toUpperCase())}</b>
+      <div class="wt-bar"><i style="width:${Math.round(open.have / open.need * 100)}%"></i></div><small>${open.have} of ${open.need} ${open.unit} · ${open.need - open.have} to go</small></div></div>`
+      : `<div class="card wt"><span class="wt-i on">${SVG(BICON.award)}</span><div class="wt-t"><small class="wt-l">EVERY BADGE</small><b>ALL ${BADGES.length} EARNED</b><small>Keep training to beat your bests.</small></div></div>`}
+    <div class="stats"><div class="stat"><b>${p.stats.sessions}</b><span>Sessions</span></div><div class="stat"><b>${mins(p.stats.secs)}</b><span>Minutes</span></div><div class="stat"><b>${moves}</b><span>Moves</span></div></div>
+    <div class="sec-row"><h2 class="sec-t">BADGES</h2><button class="lnk" id="pAll">All ${BADGES.length}</button></div>
+    <div class="bshelf">${shelf.map(b => badgeTile(b, p.badges[b.id])).join('')}</div>
     <div class="card"><b>Last 7 days</b><div class="bars">${days.map((d, i) => `<div><i class="${per[i] ? '' : 'z'}" style="height:${Math.max(4, per[i] / mx * 100)}%"></i><span>${'SMTWTFS'[new Date(d + 'T12:00').getDay()]}</span></div>`).join('')}</div>
       <small style="color:var(--mut)">${weekSessions(p)} session${weekSessions(p) === 1 ? '' : 's'} this week. Aim for 3.</small></div>
-    <div class="card"><b>4-week plan</b>${PLAN.map(w => { const d = Math.min(p.weeks['w' + w.n] || 0, PLAN_TIMES); return `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:62px;font-size:13px;color:var(--soft)">Week ${w.n}</span><div class="pips" style="margin:0">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < d ? 'on' : ''}"></i>`).join('')}</div></div>`; }).join('')}</div>
-    <h2 class="sec-t">BADGES</h2>
-    <div class="badges">${BADGES.map(b => badgeTile(b, p.badges[b.id])).join('')}</div>
-    <h2 class="sec-t">MOST PRACTICED</h2>
-    ${top.length ? `<div class="card" style="padding:6px 14px"><table class="mtable">${top.map(([k, s]) => { const [id, i] = k.split(':'); const m = MOVE[id]; if (!m) return ''; return `<tr><td>${esc(m.name)} ${lvlTag(vOf(id, +i).l)}</td><td>${s.n}× · ${mins(s.sec) || '<1'} min</td></tr>`; }).join('')}</table></div>` : '<p class="empty">Finish a session to see your moves here.</p>'}
     <h2 class="sec-t">RECENT SESSIONS</h2>
     ${p.recent.length ? `<div class="list">${p.recent.slice(0, 10).map(r => `<div class="item"><span class="tx"><b>${esc(r.name)}</b><small>${new Date(r.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${r.n} move${r.n === 1 ? '' : 's'} · ${mins(r.secs) || '<1'} min${r.full ? '' : ' · stopped early'}</small></span></div>`).join('')}</div>` : '<p class="empty">No sessions yet.</p>'}`);
+  $('#pAll').onclick = () => {
+    const best = mostMoves(p), row = (ic, a, b) => `<div class="item"><span class="ico">${SVG(BICON[ic] || BICON.award)}</span><span class="tx"><b>${a}</b><small>${b}</small></span></div>`;
+    sheet(`<h2>All badges</h2><p class="sub">${got} of ${BADGES.length} earned</p>
+      <div class="list" id="pBests">${row('flame', 'Day streak', streakNow(p) + ' day' + (streakNow(p) === 1 ? '' : 's') + ' right now')}${row('calendar', 'Longest streak', p.stats.best + ' day' + (p.stats.best === 1 ? '' : 's') + ' in a row')}${row('star', 'Most moves in one session', best + ' move' + (best === 1 ? '' : 's'))}</div>
+      <div class="badges" style="margin-top:14px">${BADGES.map(b => badgeTile(b, p.badges[b.id])).join('')}</div>
+      <button class="btn big" data-close style="margin-top:14px">Done</button>`);
+  };
 }
 
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-function settingsView() {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const LOCK = SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+function settingsView(keep) {
+  const P1 = cur(), opt = Object.assign({ coach: true, sound: true, slow: false }, lsGet('ffsl-opt') || {});
+  const tg = (id, on, lab) => `<button class="tg" id="${id}" role="switch" aria-checked="${!!on}" aria-label="${lab}"><i></i></button>`;
   V(`<h1 class="h">SETTINGS</h1>
-    <h2 class="sec-t">LOOK</h2>
-    <div class="card"><b>Screen colors</b><small class="hint">Change it any time. It only changes this phone.</small>
-      <div class="seg" id="sTheme">${[['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div></div>
-    <h2 class="sec-t">PLAYERS</h2>
-    <div class="list">${S.players.map(p => `<button class="item" data-ed="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} session${p.stats.sessions === 1 ? '' : 's'} · ${mins(p.stats.secs)} min</small></span><span class="go">${PEN}</span></button>`).join('')}
-      <button class="item" id="sAdd"><span class="dot" style="--c:#0a0a0a;color:#a3e635">+</span><span class="tx"><b>Add a player</b></span></button></div>
-    <h2 class="sec-t">SESSIONS</h2>
-    <div class="card">
-      <div><b>Rest between moves</b><small class="hint">Used when Coach’s instructions are off in the player.</small><div class="chips one" id="sRest">${[5, 10, 20].map(n => `<button data-r="${n}" aria-pressed="${S.set.rest === n}" aria-label="${n} seconds">${n} sec</button>`).join('')}</div></div>
-    </div>
-    <h2 class="sec-t">ACCOUNT</h2>
+    <div class="card"><div class="st-hd"><small class="wt-l">PLAYERS</small><button class="ib" id="sEdit" aria-label="Edit players">${PEN}</button></div>
+      <div class="avs">${S.players.map(p => `<button class="av" data-pk="${p.id}" aria-pressed="${!!P1 && p.id === P1.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="av-n">${esc(p.name)}</span></button>`).join('')}
+        <button class="av" id="sAdd"><span class="dot add">+</span><span class="av-n">Add</span></button></div></div>
+    <div class="card"><small class="wt-l">SESSION PLAYER</small>
+      <div class="st-r"><span class="tx"><b>Coach instructions</b><small>Plays before each move</small></span>${tg('sCoach', opt.coach, 'Coach instructions')}</div>
+      <div class="st-r wrap"><span class="tx"><b>Rest time</b><small>Between moves, when Coach is off</small></span><div class="chips one" id="sRest">${[5, 10, 20].map(n => `<button data-r="${n}" aria-pressed="${S.set.rest === n}" aria-label="${n} seconds">${n} sec</button>`).join('')}</div></div>
+      <div class="st-r"><span class="tx"><b>Sound</b><small>Coach’s voice and beeps</small></span>${tg('sSnd', opt.sound, 'Sound')}</div></div>
+    <div class="card"><div class="st-r first"><span class="tx"><b>Look</b><small>Only changes this phone</small></span>
+      <div class="seg sm" id="sTheme">${[['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-th="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div></div></div>
+    <button class="card st-par" id="sParent"><span class="st-lock">${LOCK}</span><span class="tx"><b>Parent area</b><small>Account, sign out, get the app</small></span><span class="st-hold">Hold to open</span><i class="st-fill"></i></button>
+    <p class="sub" style="text-align:center;margin-top:24px">Videos and coaching by Foothills Futsal.</p>`, keep);
+  $('#view').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { S.cur = b.dataset.pk; saveAll(); chrome(true); settingsView(true); });
+  $('#sAdd').onclick = () => { sheet(`<h2>Add a player</h2>${playerForm()}`); wirePlayerForm(null, () => { sheetClose(); toast('Player added'); route(); }); };
+  $('#sEdit').onclick = () => {
+    if (S.players.length === 1) return editPlayerSheet(S.players[0]);
+    sheet(`<h2>Edit players</h2><p class="sub">Change a player’s name or color.</p><div class="list">${S.players.map(p => `<button class="item" data-ed="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><span class="tx"><b>${esc(p.name)}</b><small>${p.stats.sessions} session${p.stats.sessions === 1 ? '' : 's'}</small></span><span class="go">${PEN}</span></button>`).join('')}</div>`);
+    $('#sheetBody').onclick = e => { const b = e.target.closest('[data-ed]'); if (b) editPlayerSheet(S.players.find(p => p.id === b.dataset.ed)); };
+  };
+  const saveOpt = () => lsSet('ffsl-opt', { coach: opt.coach, sound: opt.sound, slow: opt.slow });
+  $('#sCoach').onclick = () => { opt.coach = !opt.coach; saveOpt(); $('#sCoach').setAttribute('aria-checked', opt.coach); };
+  $('#sSnd').onclick = () => { opt.sound = !opt.sound; saveOpt(); $('#sSnd').setAttribute('aria-checked', opt.sound); };
+  $('#sTheme').onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; S.theme = b.dataset.th; lsSet('ffsTheme', S.theme); setTheme(S.theme); settingsView(true); };
+  $('#sRest').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.set.rest = +b.dataset.r; saveAll(); settingsView(true); };
+  // parents press and hold, so a young player doesn't sign out by accident
+  const par = $('#sParent'); let ht = 0;
+  const stop = () => { clearTimeout(ht); par.classList.remove('holding'); };
+  const go = () => { stop(); parentSheet(); };
+  const hold = () => { par.classList.add('holding'); clearTimeout(ht); ht = setTimeout(go, 1200); };
+  par.onpointerdown = () => { if (!window.__fast) hold(); };
+  par.onpointerup = par.onpointerleave = par.onpointercancel = stop;
+  par.onclick = () => { if (window.__fast) go(); };
+  par.oncontextmenu = e => e.preventDefault();
+  par.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); hold(); } };
+  par.onkeyup = stop;
+}
+function parentSheet() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  sheet(`<h2>Parent area</h2>
     <div class="card">${hasAccount()
       ? `<p style="margin-top:0">Signed in as <b>${esc(S.auth.email)}</b></p><p class="sub">Sign in with the same email on another phone or tablet to get everything back.</p><button class="btn" id="sOut">Sign out</button>`
       : `<p style="margin-top:0"><b>You’re using Foothills Skills &amp; Drills as a guest.</b></p><p class="sub">Create an account to keep every player’s progress if you change phones.</p>
          <div class="row"><button class="btn main" id="sMake">Create account</button><button class="btn" id="sIn">Sign in</button></div>
          <button class="lnk" id="sOut" style="margin-top:10px">Start over</button>`}</div>
-    ${standalone ? '' : `<h2 class="sec-t">GET THE APP</h2><div class="card">${installEvt ? '<button class="btn main big" id="sInstall">Install Skills &amp; Drills</button>'
-      : '<p class="sub" style="margin:0"><b>iPhone or iPad:</b> tap the Share button, then “Add to Home Screen”.<br><b>Android:</b> open the browser menu, then “Install app” or “Add to Home screen”.</p>'}</div>`}
-    <p class="sub" style="text-align:center;margin-top:24px">Videos and coaching by Foothills Futsal.</p>`);
-  $('#view').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editPlayerSheet(S.players.find(p => p.id === b.dataset.ed)));
-  $('#sAdd').onclick = () => { sheet(`<h2>Add a player</h2>${playerForm()}`); wirePlayerForm(null, () => { sheetClose(); toast('Player added'); route(); }); };
-  $('#sTheme').onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; S.theme = b.dataset.th; lsSet('ffsTheme', S.theme); setTheme(S.theme); settingsView(); };
-  $('#sRest').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.set.rest = +b.dataset.r; saveAll(); settingsView(); };
+    ${standalone ? '' : `<div class="card"><b>Get the app</b>${installEvt ? '<button class="btn main big" id="sInstall" style="margin-top:10px">Install Skills &amp; Drills</button>'
+      : '<p class="sub" style="margin:8px 0 0"><b>iPhone or iPad:</b> tap the Share button, then “Add to Home Screen”.<br><b>Android:</b> open the browser menu, then “Install app” or “Add to Home screen”.</p>'}</div>`}
+    <button class="btn big" data-close>Done</button>`);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#sOut', signOutAsk); on('#sMake', () => accountSheet('create')); on('#sIn', () => accountSheet('in'));
-  on('#sInstall', async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; settingsView(); });
+  on('#sInstall', async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; sheetClose(); });
 }
 
 /* ---------- Coach's voice ---------- */
@@ -850,7 +891,7 @@ function finish(sess, full, worked) {
 function record(sess, done, full) {
   const p = cur(), st = p.stats, day = dayKey(), secs = done.reduce((a, x) => a + x.worked, 0);
   if (st.lastDay !== day) { st.streak = st.lastDay === dayAdd(day, -1) ? st.streak + 1 : 1; st.lastDay = day; }
-  st.best = Math.max(st.best, st.streak); st.sessions += 1; st.secs += secs;
+  st.best = Math.max(st.best, st.streak); st.sessions += 1; st.secs += secs; st.most = Math.max(st.most || 0, done.length);
   if (full && sess.kind === 'plan') p.weeks[sess.ref] = (p.weeks[sess.ref] || 0) + 1;
   for (const x of done) { const k = x.id + ':' + x.v, m = p.moves[k] || { n: 0, sec: 0, last: '' }; m.n += 1; m.sec += x.worked; m.last = day; p.moves[k] = m; }
   p.recent.unshift({ at: Date.now(), day, kind: sess.kind, ref: sess.ref, name: sess.name, n: done.length, secs, full });

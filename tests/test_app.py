@@ -74,6 +74,7 @@ def test_guest_then_save_account_keeps_progress(open_app, fb):
     guest_uid = page.evaluate("window.__ffs.S.auth.uid")
     # save the guest as a real account: same uid, progress stays
     page.click("[data-tab=settings]")
+    page.click("#sParent")                                  # a plain click opens it in tests; parents hold it
     page.click("#sMake")
     page.fill("#acE", "dad@example.com")
     page.fill("#acP", "secret1")
@@ -137,7 +138,7 @@ def test_players_switch_and_each_has_own_progress(open_app, fb):
     assert "HI, SAM." in page.inner_text(".hb-hi")
     assert page.locator(".act-r").count() == 1 and "First Touches" in page.inner_text(".act")
     page.click("[data-tab=progress]")
-    assert page.inner_text(".stat b >> nth=0") == "1"     # day streak
+    assert page.inner_text(".stat b >> nth=0") == "1"     # sessions
 
 
 def test_quit_early_keeps_finished_moves_but_not_plan_credit(open_app, fb):
@@ -199,6 +200,7 @@ def test_sign_out_and_back(open_app, fb):
     page.wait_for_selector("#pnN")
     add_player(page, "Sam")
     page.click("[data-tab=settings]")
+    page.click("#sParent")
     page.click("#sOut")
     page.click("#outGo")
     page.wait_for_selector("#gMake")
@@ -407,7 +409,7 @@ def test_light_is_the_default_and_dark_is_a_switch_in_settings(open_app, fb):
     assert bg("body") == "rgb(239, 239, 236)" and "10, 10, 10" in bg(".top")     # gray middle, black header
     assert page.eval_on_selector("#hSow b", "e => getComputedStyle(e).color") == "rgb(10, 10, 10)"   # black text on the white card
     page.click("[data-tab=settings]")
-    assert "Screen colors" in page.inner_text("#view") and "It only changes this phone." in page.inner_text("#view")
+    assert "Look" in page.inner_text("#view") and "Only changes this phone" in page.inner_text("#view")
     assert page.get_attribute("#sTheme [data-th=light]", "aria-pressed") == "true"
     page.click("#sTheme [data-th=dark]")
     assert theme() == "dark" and page.get_attribute("#sTheme [data-th=dark]", "aria-pressed") == "true"
@@ -714,4 +716,82 @@ def test_rest_times_fit_on_one_row_and_the_skills_icon_is_a_ball(open_app, fb):
     # the ball icon has filled patches
     assert page.locator("[data-tab=skills] svg .fl").count() == 1
     shot(page, "rest-times-one-row")
+    assert not page.errors
+
+
+def test_progress_is_working_toward_stats_badges_week_and_recent(open_app, fb):
+    page = open_app(fb, speed=60, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page, "Ava")
+    page.click("[data-tab=progress]")
+    page.wait_for_selector(".wt")
+    assert "AVA'S PROGRESS" in page.inner_text("#view").upper().replace("\u2019", "'")
+    assert page.locator(".stats .stat").count() == 3
+    page.click("#tabs .tab-home")
+    page.click("#hGo")
+    run_session(page)
+    page.wait_for_selector(".done")
+    page.click("#dHome")
+    page.click("[data-tab=progress]")
+    txt = page.inner_text("#view")
+    assert "WORKING TOWARD" in txt.upper() and "to go" in txt
+    assert re.search(r"1\s+Sessions", txt, re.I)
+    assert page.locator(".bshelf .badge").count() == 9 and page.locator(".bshelf .badge.got").count() >= 1
+    assert page.locator(".bshelf .badge >> nth=0").get_attribute("class").count("got") == 1   # earned first
+    assert page.locator(".bars").count() == 1                        # last 7 days graph
+    assert "RECENT SESSIONS" in txt.upper()
+    assert "Longest streak" not in txt and "Most moves" not in txt   # those moved into All badges
+    shot(page, "progress-light")
+    page.click("#pAll")
+    page.wait_for_selector("#pBests")
+    sh = page.inner_text("#sheetBody")
+    assert "Longest streak" in sh and "Most moves in one session" in sh and "Day streak" in sh
+    assert page.locator("#sheetBody .badges .badge").count() == 9
+    shot(page, "progress-all-badges")
+    page.click("#sheetBody [data-close]")
+    page.evaluate("document.documentElement.dataset.theme = 'dark'")
+    shot(page, "progress-dark")
+    assert not page.errors
+
+
+def test_settings_players_edit_session_player_and_parent_area(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page, "Sam")
+    page.click("[data-tab=settings]")
+    page.wait_for_selector("#sEdit")
+    shot(page, "settings-light")
+    page.evaluate("document.documentElement.dataset.theme = 'dark'")
+    shot(page, "settings-dark")
+    page.evaluate("document.documentElement.dataset.theme = 'light'")
+    # one player: the edit icon opens their name and color
+    page.click("#sEdit")
+    page.wait_for_selector("#pnN")
+    page.fill("#pnN", "Sammy")
+    page.click("#pnGo")
+    page.wait_for_timeout(200)
+    page.click("[data-tab=settings]")
+    assert "Sammy" in page.inner_text(".avs")
+    # add a second player, then the edit icon lists both
+    page.click("#sAdd")
+    add_player(page, "Leo")
+    page.click("[data-tab=settings]")
+    assert page.locator(".avs [data-pk]").count() == 2
+    page.click("#sEdit")
+    assert page.locator("#sheetBody [data-ed]").count() == 2
+    page.click("#sheetBody [data-ed] >> nth=0")
+    page.wait_for_selector("#pnN")
+    page.click("#sheet", position={"x": 10, "y": 10})                # tap outside to close
+    page.wait_for_timeout(200)
+    # tap an avatar to switch player
+    page.click("[data-tab=settings]")
+    page.click(".avs [data-pk] >> nth=0")
+    assert page.locator(".avs [data-pk] >> nth=0").get_attribute("aria-pressed") == "true"
+    # coach switch is saved for the player
+    assert page.get_attribute("#sCoach", "aria-checked") == "true"
+    page.click("#sCoach")
+    assert page.get_attribute("#sCoach", "aria-checked") == "false"
+    assert page.evaluate("JSON.parse(localStorage.getItem('ffsl-opt')).coach") is False
+    # the parent area holds the account
+    page.click("#sParent")
+    page.wait_for_selector("#sheetBody #sMake")
+    assert "Parent area" in page.inner_text("#sheetBody")
     assert not page.errors

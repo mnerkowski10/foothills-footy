@@ -40,6 +40,7 @@ const isSound = () => OPT.sound;
 export function startPlayer(list, name, end, opts) {
   if (!list || !list.length) return;
   opts = opts || {};
+  Object.assign(OPT, lsGet('ffsl-opt') || {});   // Settings may have changed them since the page loaded
   onRestPick = opts.onRest || null;
   if ([5, 10, 20].indexOf(opts.rest) !== -1) OPT.rest = opts.rest;
   onEnd = end; title = name || 'Session';
