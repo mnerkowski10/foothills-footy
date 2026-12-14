@@ -521,3 +521,14 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 .inst .btn { padding: 9px 14px; font-size: 14px; flex: none; }
 .inst .inst-x { width: 36px; height: 36px; border: 0; background: none; }
 .inst .inst-x svg { width: 18px; height: 18px; stroke: var(--mut); }
+
+/* ---------- watch on TV ---------- */
+.st-tv { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: inherit; }
+.st-tv .tx { flex: 1; min-width: 0; }
+.st-tv .tx b { display: block; font-size: 15px; }
+.st-tv .tx small { display: block; font-size: 12.5px; color: var(--mut); margin-top: 2px; }
+.st-tv .go svg { width: 20px; height: 20px; fill: none; stroke: var(--acc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.tv-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.tv-h { display: block; font-size: 15px; }
+.tv-sec .ist { margin-top: 10px; }
+.sheet.top { z-index: 120; }

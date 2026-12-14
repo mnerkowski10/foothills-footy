@@ -866,3 +866,24 @@ def test_install_card_x_and_no_card_on_a_plain_computer(open_app, fb):
     page.wait_for_selector("#hSow")
     assert page.locator("#hInst").count() == 0                           # a computer with no install option: nothing to show
     assert not page.errors
+
+
+def test_watch_on_tv_from_settings_and_the_player(open_app, fb):
+    page = open_app(fb, w=360, h=740, ua=IPHONE, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page, "Sam")
+    page.click("[data-tab=settings]")
+    page.click("#sTv")
+    body = page.inner_text("#sheetBody")
+    assert "Screen Mirroring" in body and "Chromecast" in body and "saves to Sam" in body
+    assert body.index("Screen Mirroring") < body.index("Chromecast")        # iPhone steps first on an iPhone
+    assert page.evaluate(ONE_LINE) == []
+    shot(page, "watch-on-tv")
+    page.click("#sheetBody [data-close]")
+    start_week(page)
+    page.wait_for_selector("#pTv")                                        # the player's start screen has it too, above the player
+    assert page.evaluate(ONE_LINE) == []
+    page.click("#pTv")
+    assert page.locator("#sheet").is_visible() and page.evaluate("getComputedStyle(document.querySelector('#sheet')).zIndex") == "120"
+    page.click("#sheetBody [data-close]")
+    assert page.locator("#pGo").is_visible()
+    assert not page.errors
