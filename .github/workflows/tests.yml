@@ -1,10 +1,15 @@
 name: tests
 on:
   push:
+    branches: [main]     # pull requests run below, so a branch push doesn't run the tests twice
   pull_request:
+concurrency:             # a newer push cancels the run it replaces
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # a stuck browser can't burn hours of CI time
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

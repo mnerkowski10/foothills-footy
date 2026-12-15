@@ -532,3 +532,17 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 .tv-h { display: block; font-size: 15px; }
 .tv-sec .ist { margin-top: 10px; }
 .sheet.top { z-index: 120; }
+
+/* ---------- who's playing? ---------- */
+.who img { width: 84px; height: 84px; }
+.who h1 { font-size: 44px; }
+.wps { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; margin: 22px 0 8px; }
+.wp { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 14px; border-radius: 18px; background: rgba(20,20,20,.82); border: 1px solid #262626; color: #f5f5f5; min-width: 0; }
+.wp .dot { width: 76px; height: 76px; font-family: var(--head); font-weight: 400; font-size: 40px; margin-bottom: 4px; }
+.wp .dot.add { background: none; border: 2px dashed #3f3f3f; color: #a3a3a3; font-family: inherit; font-size: 34px; }
+.wp b { font-size: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp small { font-size: 12px; color: #a3a3a3; white-space: nowrap; }
+.wp:active { transform: scale(.97); }
+.wp:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+.who-tip { font-size: 13px !important; margin-top: 14px; }
+@media (min-width: 700px) { .wps { display: flex; flex-wrap: wrap; justify-content: center; } .wp { width: 160px; } } /* a lone last tile sits in the middle, not on the left */

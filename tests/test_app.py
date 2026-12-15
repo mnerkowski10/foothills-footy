@@ -887,3 +887,48 @@ def test_watch_on_tv_from_settings_and_the_player(open_app, fb):
     page.click("#sheetBody [data-close]")
     assert page.locator("#pGo").is_visible()
     assert not page.errors
+
+
+def test_who_is_playing_after_sign_in_and_each_time_the_app_opens(open_app, fb):
+    page = open_app(fb, w=360, h=740)
+    create_account(page)
+    page.wait_for_selector("#pnN")
+    add_player(page, "Sam")
+    page.wait_for_selector("#hSow")
+    for name in ("Ava", "Leo"):                                          # adding players in the app doesn't ask again
+        page.click("#whoBtn"); page.click("#whoAdd"); add_player(page, name)
+        page.wait_for_selector("#hSow")
+    assert "HI, LEO." in page.inner_text(".hb-hi")
+    page.wait_for_timeout(300)
+    page.reload()                                                        # opening the app again asks who's playing
+    page.wait_for_selector(".wps")
+    assert [t.split("\n")[0] for t in page.locator(".wp b").all_inner_texts()] == ["Sam", "Ava", "Leo", "Add player"]
+    assert page.locator("#tabs").is_hidden() and page.evaluate(ONE_LINE) == []
+    shot(page, "who-is-playing")
+    page.click("[data-wp] >> text=Ava")
+    page.wait_for_selector("#hSow")
+    assert "HI, AVA." in page.inner_text(".hb-hi")
+    page.click("[data-tab=settings]"); page.click("[data-tab=home]")
+    assert page.locator(".wps").count() == 0                             # asked once per opening
+
+    b = open_app(fb, w=360, h=740)                                       # a parent signs in on another phone
+    b.click("#gIn")
+    b.fill("#acE", "mom@example.com")
+    b.fill("#acP", "secret1")
+    b.click("#acGo")
+    b.wait_for_selector(".wps")
+    assert b.locator("[data-wp]").count() == 3
+    b.click("#wpAdd")
+    add_player(b, "Mia")
+    b.wait_for_selector("#hSow")
+    assert "HI, MIA." in b.inner_text(".hb-hi")
+    assert not page.errors and not b.errors
+
+
+def test_one_player_skips_who_is_playing(open_app, fb):
+    page = open_app(fb, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page, "Sam")
+    page.wait_for_selector("#hSow")
+    page.reload()
+    page.wait_for_selector("#hSow")
+    assert page.locator(".wps").count() == 0

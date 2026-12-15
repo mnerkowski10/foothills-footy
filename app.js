@@ -138,7 +138,7 @@ async function pullPlayers() {
     out.push(l && l.dirty && (l.updatedAt || 0) >= (r.updatedAt || 0) ? l : Object.assign(fill(r), { dirty: false }));
   }
   for (const l of S.players) if (!remote.some(r => r.id === l.id) && l.dirty) out.push(l);   // made here, not uploaded yet
-  S.players = out;
+  S.players = out.sort((a, b) => (a.created || 0) - (b.created || 0));   // the account sends players in no set order; keep the order they were added in
   if (!cur() && S.players.length === 1) S.cur = S.players[0].id;
   saveAll();
   await pushDirty();
@@ -219,7 +219,7 @@ async function accountGo(mode) {
       if (prev !== S.auth.uid) { S.players = []; S.cur = null; }
       await pullPlayers();
       if (!S.players.length && keepLocal.length) { keepLocal.forEach(p => { p.dirty = true; }); S.players = keepLocal; S.cur = keepLocal[0].id; saveAll(); await pushDirty(); }
-      sheetClose(); toast('Signed in');
+      sheetClose(); toast('Signed in'); ASKED = false;
     }
     route();
   } catch (e) { accNote(accMsg(e)); } finally { const g = $('#acGo'); if (g) busy(g, false); }
@@ -298,10 +298,12 @@ $('#whoBtn').onclick = whoSheet;
 $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { TAB = b.dataset.tab; route(); } };
 const V = (html, keep) => { const y = scrollY; $('#view').innerHTML = html; window.scrollTo(0, keep ? y : 0); };
 
+let ASKED = false;   // picked a player since the app opened or since signing in
 function route() {
   if (!signedIn() && !S.local) { setTheme('dark'); return gate(); }   // the opening screens stay black with the court lines
   setTheme(S.theme);
   if (!S.players.length) return firstPlayer();
+  if (!ASKED) { if (S.players.length > 1) return whoView(); ASKED = true; }   // brothers and sisters share the phone: ask who's playing each time the app opens
   if (!cur()) { S.cur = S.players[0].id; saveAll(); }
   chrome(true);
   ({ home, train: trainView, skills: skillsView, progress: progressView, settings: settingsView }[TAB] || home)();
@@ -322,6 +324,19 @@ function gate() {
   $('#gMake').onclick = () => accountSheet('create');
   $('#gIn').onclick = () => accountSheet('in');
   $('#gGuest').onclick = e => startGuest(e.target);
+}
+function whoView() {   // Who's playing? Every player on the account, like picking a profile on a TV app
+  chrome(false); setTheme('dark');   // an opening screen, so black with the court lines like sign-in
+  const tile = p => `<button class="wp" data-wp="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><b>${esc(p.name)}</b>
+    <small>${streakNow(p) >= 2 ? streakNow(p) + '-day streak' : p.stats.sessions ? p.stats.sessions + ' session' + (p.stats.sessions === 1 ? '' : 's') : 'New player'}</small></button>`;
+  V(`<div class="gate who">${FIELD}
+    <img src="${LOGO}" alt="Foothills Futsal">
+    <h1 class="h">WHO’S <span class="lime">PLAYING?</span></h1>
+    <p class="sub">Tap your name. Each player has their own plan, streak and badges.</p>
+    <div class="wps">${S.players.map(tile).join('')}<button class="wp" id="wpAdd"><span class="dot add">+</span><b>Add player</b><small>New name</small></button></div>
+    <p class="sub who-tip">You can switch players any time with the name at the top of the screen.</p></div>`);
+  $('#view').querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { S.cur = b.dataset.wp; saveAll(); ASKED = true; TAB = 'home'; route(); });
+  $('#wpAdd').onclick = () => { sheet(`<h2>Add a player</h2>${playerForm()}`); wirePlayerForm(null, () => { sheetClose(); toast('Player added'); ASKED = true; TAB = 'home'; route(); }); };
 }
 function firstPlayer() {
   chrome(false);
@@ -1038,4 +1053,4 @@ boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // for tests
-window.__ffs = { S, route, installGuide, platform, tvSheet, record: (...a) => record(...a), get P() { return playerState(); } };
+window.__ffs = { S, route, installGuide, platform, tvSheet, whoView, record: (...a) => record(...a), get P() { return playerState(); } };
