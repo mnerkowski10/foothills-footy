@@ -138,7 +138,7 @@ async function pullPlayers() {
     out.push(l && l.dirty && (l.updatedAt || 0) >= (r.updatedAt || 0) ? l : Object.assign(fill(r), { dirty: false }));
   }
   for (const l of S.players) if (!remote.some(r => r.id === l.id) && l.dirty) out.push(l);   // made here, not uploaded yet
-  S.players = out;
+  S.players = out.sort((a, b) => (a.created || 0) - (b.created || 0));   // the account sends players in no set order; keep the order they were added in
   if (!cur() && S.players.length === 1) S.cur = S.players[0].id;
   saveAll();
   await pushDirty();
