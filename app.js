@@ -1053,4 +1053,4 @@ boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // for tests
-window.__ffs = { S, route, installGuide, platform, tvSheet, record: (...a) => record(...a), get P() { return playerState(); } };
+window.__ffs = { S, route, installGuide, platform, tvSheet, whoView, record: (...a) => record(...a), get P() { return playerState(); } };
