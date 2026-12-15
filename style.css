@@ -545,4 +545,4 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 .wp:active { transform: scale(.97); }
 .wp:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
 .who-tip { font-size: 13px !important; margin-top: 14px; }
-@media (min-width: 700px) { .wps { grid-template-columns: repeat(auto-fit, minmax(150px, 180px)); justify-content: center; } }
+@media (min-width: 700px) { .wps { display: flex; flex-wrap: wrap; justify-content: center; } .wp { width: 160px; } } /* a lone last tile sits in the middle, not on the left */
