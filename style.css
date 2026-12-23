@@ -546,3 +546,9 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 .wp:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
 .who-tip { font-size: 13px !important; margin-top: 14px; }
 @media (min-width: 700px) { .wps { display: flex; flex-wrap: wrap; justify-content: center; } .wp { width: 160px; } } /* a lone last tile sits in the middle, not on the left */
+
+/* finish screen: the player's name in white. Light mode puts the check and headline on a black banner so the white name shows. */
+.done h1 .nm { color: #fff; }
+html[data-theme="light"] .done .dhero { background: #0a0a0a radial-gradient(circle at 50% 0%, rgba(163,230,53,.18), transparent 60%); border-radius: 24px; padding: 26px 16px 22px; margin: 0 0 14px; }
+html[data-theme="light"] .done .dhero h1 { color: var(--lime); margin: 0; }
+html[data-theme="light"] .done .dhero .sub { color: #a3a3a3; margin: 6px 0 0; }

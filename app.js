@@ -1022,9 +1022,9 @@ function doneView(sess, done, full, res) {
   const p = cur(), wk = sess.kind === 'plan' ? PLAN.find(w => 'w' + w.n === sess.ref) : null;
   const wd = wk ? Math.min(p.weeks[sess.ref] || 0, PLAN_TIMES) : 0;
   chrome(true);
-  V(`<div class="done"><div class="done-ok">${SVG(BICON.check)}</div>
-    <h1>${full ? 'NICE WORK' : 'GOOD EFFORT'}, ${esc(p.name.toUpperCase())}!</h1>
-    <p class="sub">${esc(sess.name)}</p>
+  V(`<div class="done"><div class="dhero"><div class="done-ok">${SVG(BICON.check)}</div>
+    <h1>${full ? 'NICE WORK' : 'GOOD EFFORT'}, <span class="nm">${esc(p.name.toUpperCase())}</span>!</h1>
+    <p class="sub">${esc(sess.name)}</p></div>
     <div class="stats"><div class="stat"><b>${done.length}</b><span>Moves</span></div><div class="stat"><b>${Math.max(1, mins(res.secs))}</b><span>Minutes</span></div><div class="stat"><b>${streakNow(p)}</b><span>Day streak</span></div></div>
     ${wk && full ? `<div class="card"><b>Week ${wk.n}: ${wd} of ${PLAN_TIMES} done</b><div class="pips" style="justify-content:center;margin:10px 0 0">${Array.from({ length: PLAN_TIMES }, (_, i) => `<i class="${i < wd ? 'on' : ''}"></i>`).join('')}</div>
       <small style="color:var(--mut)">${wd >= PLAN_TIMES ? (wk.n < 4 ? 'Week ' + (wk.n + 1) + ' is unlocked. Move up next time!' : 'You finished the 4-week plan!') : 'Do it ' + (PLAN_TIMES - wd) + ' more time' + (PLAN_TIMES - wd === 1 ? '' : 's') + ', then move up.'}</small></div>` : ''}
