@@ -12,7 +12,7 @@ const meClip = (m, v) => v.me || (m.fp && v.l === 'Easy' ? m.fp : '');   // the 
 
 const I_SET = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg>';
 const I_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-const I_TV = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>';
+const I_TV = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M3 13a7 7 0 0 1 7 7M3 17a3 3 0 0 1 3 3"/><circle cx="3.6" cy="20" r=".7" fill="#fff"/></svg>';
 const I_BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 const I_PREV = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M18 6 9 12l9 6z" fill="#fff"/><path d="M6 6v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const I_NEXT = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="m6 6 9 6-9 6z" fill="#fff"/><path d="M18 6v12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
@@ -29,7 +29,7 @@ const ROWS = [
   ['slow', 'Video speed', [[false, 'Normal'], [true, 'Slow']]],
 ];
 
-let root = null, items = [], N = 0, onEnd = null, onRestPick = null, onTv = null, title = '';
+let root = null, items = [], N = 0, onEnd = null, onRestPick = null, onTv = null, tvHud = false, title = '';
 const S = { on: false, i: 0, phase: 'start', left: 0, total: 0, run: false, k: -1, view: 'coach', paused: false, worked: [] };
 let vA = null, vB = null, aud = null, ac = null, raf = 0, last = 0, cdT = [], hideT = 0, doneT = 0;
 let sheetPaused = false, pendingSwitch = false, wl = null;
@@ -42,7 +42,7 @@ export function startPlayer(list, name, end, opts) {
   if (!list || !list.length) return;
   opts = opts || {};
   Object.assign(OPT, lsGet('ffsl-opt') || {});   // Settings may have changed them since the page loaded
-  onRestPick = opts.onRest || null; onTv = opts.onTv || null;
+  onRestPick = opts.onRest || null; onTv = opts.onTv || null; tvHud = !!(onTv && opts.tvHud);
   if ([5, 10, 20].indexOf(opts.rest) !== -1) OPT.rest = opts.rest;
   onEnd = end; title = name || 'Session';
   items = list.map(x => {
@@ -82,7 +82,7 @@ function build() {
   <div class="col"><video id="pV1" muted playsinline loop preload="auto"></video><video id="pV2" class="next" muted playsinline loop preload="auto"></video>
     <div class="shadeT"></div><div class="shadeB"></div></div>
   <div class="hud"><div class="hrow"><span class="mv" id="pMv"></span><span class="sp"></span>
-    <button class="cb" id="pSet" aria-label="Settings">${I_SET}</button><button class="cb" id="pX" aria-label="Pause">${I_X}</button></div>
+    ${tvHud ? `<button class="cb" id="pTvH" aria-label="Watch on TV" title="Watch on TV">${I_TV}</button>` : ''}<button class="cb" id="pSet" aria-label="Settings">${I_SET}</button><button class="cb" id="pX" aria-label="Pause">${I_X}</button></div>
     <div class="xseg" id="pSeg">${items.map(() => '<i></i>').join('')}</div></div>
   <div class="xw"><button class="cb" id="pSet2" aria-label="Settings">${I_SET}</button><button class="cb" id="pX2" aria-label="Pause">${I_X}</button></div>
   <div class="cap" id="pCap"><span class="lab" id="pCapN"></span><p id="pCapT"></p><div class="dots" id="pDots"></div>
@@ -125,7 +125,7 @@ function wire() {
   });
   $('pGo').onclick = begin;
   $('pBack').onclick = () => stopPlayer(false);
-  if (onTv) $('pTv').onclick = () => onTv();
+  if (onTv) ['pTv', 'pTvH'].forEach(id => { const b = $(id); if (b) b.onclick = () => onTv(); });
   $('pX').onclick = $('pX2').onclick = () => setPause(true);
   $('qKeep').onclick = () => setPause(false);
   $('qStop').onclick = () => stopPlayer(false);

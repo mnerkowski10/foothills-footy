@@ -932,3 +932,47 @@ def test_one_player_skips_who_is_playing(open_app, fb):
     page.reload()
     page.wait_for_selector("#hSow")
     assert page.locator(".wps").count() == 0
+
+
+def test_tv_button_during_a_session_on_phones_only(open_app, fb):
+    page = open_app(fb, w=390, h=844, ua=IPHONE, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(page, "Sam")
+    start_week(page)
+    page.click("#pGo")
+    page.wait_for_function("window.__ffs.P.phase === 'coach'")
+    assert page.locator("#pTvH").is_visible()
+    page.click("#pTvH")
+    assert "Screen Mirroring" in page.inner_text("#sheetBody")
+    assert page.evaluate("getComputedStyle(document.querySelector('#sheet')).zIndex") == "120"
+    page.click("#sheetBody [data-close]")
+    assert page.evaluate("window.__ffs.P.phase") != "done"
+    assert not page.errors
+    desk = open_app(fb, w=1440, h=900, storage={"ffsLocal": True, "ffsPlayers": [], "ffsCur": None})
+    add_player(desk, "Ava")
+    start_week(desk)
+    assert desk.locator("#pTv").count() == 1                              # start screen keeps Watch on TV
+    desk.click("#pGo")
+    desk.wait_for_function("window.__ffs.P.phase === 'coach'")
+    assert desk.locator("#pTvH").count() == 0                             # no TV button in the session on a computer
+    assert not desk.errors
+
+
+def test_get_the_app_on_the_welcome_screen_and_the_iphone_animation_fits(open_app, fb):
+    page = open_app(fb, w=390, h=844, ua=IPHONE)
+    page.wait_for_selector("#gApp")
+    page.click("#gApp")
+    page.wait_for_selector("#sheetBody .ia svg")
+    page.wait_for_timeout(300)
+    bad = page.evaluate("""(() => { const out = [];
+      document.querySelectorAll('.ia svg text').forEach(t => { const b = t.getBBox(), g = t.parentNode; let box = null;
+        [...g.querySelectorAll(':scope > rect, :scope > g > rect')].forEach(r => { const x = +r.getAttribute('x'), y = +r.getAttribute('y'), w = +r.getAttribute('width'), h = +r.getAttribute('height');
+          if (b.x >= x && b.x <= x + w && b.y + b.height / 2 >= y && b.y + b.height / 2 <= y + h && (!box || w * h < box[2] * box[3])) box = [x, y, w, h]; });
+        if (!box) box = [8, 8, 144, 284];
+        const hitIcon = [...g.querySelectorAll('.ia-ic')].map(i => i.getBBox()).some(i => i.y < b.y + b.height && i.y + i.height > b.y && b.x + b.width > i.x - 2 && b.x < i.x + i.width);
+        if (b.x + b.width > box[0] + box[2] - 2 || hitIcon) out.push(t.textContent); });
+      return out; })()""")
+    assert bad == []                                                       # every label stays inside its box and clear of icons
+    assert not page.errors
+    desk = open_app(fb, w=1280, h=800)
+    desk.wait_for_selector("#gGuest")
+    assert desk.locator("#gApp").count() == 0                              # computers without an install prompt don't get it

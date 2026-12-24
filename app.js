@@ -319,12 +319,15 @@ function gate() {
     <button class="btn main big" id="gMake">Create an account</button>
     <button class="btn big" id="gIn">Sign in</button>
     <button class="lnk" id="gGuest" style="margin-top:14px">Try it as a guest</button>
+    ${showGateInst() ? `<button class="gapp" id="gApp">${IG.phone}<span><b>Get the app</b><small>Add it to your home screen</small></span><i>›</i></button>` : ''}
     <p class="sub" style="font-size:12.5px;margin-top:18px">A parent or guardian should set up the account. You can add each player after that.</p>
   </div>`);
   $('#gMake').onclick = () => accountSheet('create');
   $('#gIn').onclick = () => accountSheet('in');
   $('#gGuest').onclick = e => startGuest(e.target);
+  if ($('#gApp')) $('#gApp').onclick = installGuide;
 }
+const showGateInst = () => !isStandalone() && (platform() !== 'computer' || installEvt);
 function whoView() {   // Who's playing? Every player on the account, like picking a profile on a TV app
   chrome(false); setTheme('dark');   // an opening screen, so black with the court lines like sign-in
   const tile = p => `<button class="wp" data-wp="${p.id}"><span class="dot" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><b>${esc(p.name)}</b>
@@ -831,13 +834,38 @@ const IG = {   // small drawings of the buttons people look for
 };
 const ig = k => `<span class="ig">${IG[k]}</span>`;
 const steps = list => `<ol class="ist">${list.map((s, i) => `<li><span class="ist-n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>`;
+const IOS_ANIM = () => `<div class="ia" aria-hidden="true"><svg viewBox="0 0 160 300">
+  <rect class="ia-body" x="2" y="2" width="156" height="296" rx="26"/><rect class="ia-scr" x="8" y="8" width="144" height="284" rx="20"/>
+  <g class="ia-a"><rect x="20" y="40" width="120" height="70" rx="10" class="ia-card"/><circle cx="80" cy="75" r="20" class="ia-lime"/>
+    <rect x="30" y="124" width="100" height="9" rx="4" class="ia-ln"/><rect x="42" y="140" width="76" height="6" rx="3" class="ia-ln2"/>
+    <rect x="24" y="162" width="112" height="18" rx="9" class="ia-lime"/><rect x="24" y="186" width="112" height="18" rx="9" class="ia-card"/>
+    <rect x="14" y="250" width="108" height="26" rx="13" class="ia-bar"/><text x="68" y="266.5" class="ia-url">skills.foothillsfooty.com</text>
+    <circle cx="137" cy="263" r="13" class="ia-bar"/><circle cx="131" cy="263" r="1.6" class="ia-w"/><circle cx="137" cy="263" r="1.6" class="ia-w"/><circle cx="143" cy="263" r="1.6" class="ia-w"/></g>
+  <g class="ia-b"><rect x="8" y="168" width="144" height="124" rx="18" class="ia-sheet"/>
+    <g class="ia-row ia-hit1"><rect x="18" y="180" width="124" height="24" rx="8"/><text x="30" y="196" class="ia-t">Share</text><path d="M128 186v9M124.5 189.5 128 186l3.5 3.5M125 192h-2v7h10v-7h-2" class="ia-ic"/></g>
+    <text x="30" y="224" class="ia-t2">Add to Bookmarks</text><text x="30" y="248" class="ia-t2">Find on Page</text><text x="30" y="272" class="ia-t2">Website Settings</text></g>
+  <g class="ia-c"><rect x="8" y="96" width="144" height="196" rx="18" class="ia-sheet"/>
+    <rect x="18" y="108" width="22" height="22" rx="6" class="ia-k"/><image href="${LOGO}" x="20" y="110" width="18" height="18"/><text x="46" y="118" class="ia-t">Skills &amp; Drills</text><text x="46" y="128" class="ia-t3">skills.foothillsfooty.com</text>
+    <text x="30" y="158" class="ia-t2">Copy</text><text x="30" y="182" class="ia-t2">Add to Reading List</text><text x="30" y="206" class="ia-t2">Add Bookmark</text>
+    <g class="ia-row ia-hit2"><rect x="18" y="218" width="124" height="24" rx="8"/><text x="26" y="234" class="ia-t ia-t8">Add to Home Screen</text><rect x="124" y="224" width="12" height="12" rx="3" class="ia-ic"/><path d="M130 227v6M127 230h6" class="ia-ic"/></g>
+    <text x="30" y="262" class="ia-t2">Markup</text></g>
+  <g class="ia-d"><rect x="8" y="8" width="144" height="284" rx="20" class="ia-sheet"/>
+    <text x="20" y="37" class="ia-t3b">Cancel</text>
+    <g class="ia-hit3"><rect x="114" y="25" width="26" height="18" rx="9"/><text x="127" y="37.5" class="ia-add">Add</text></g>
+    <rect x="16" y="58" width="128" height="52" rx="10" class="ia-card"/><rect x="22" y="66" width="36" height="36" rx="9" class="ia-k"/><image href="${LOGO}" x="25" y="69" width="30" height="30"/>
+    <text x="64" y="81" class="ia-t">Skills &amp; Drills</text><text x="64" y="93" class="ia-t3 ia-t5">skills.foothillsfooty.com</text></g>
+  <g class="ia-e"><g class="ia-grid">${[0,1,2,3].map(r=>[0,1,2,3].map(c=>r===2&&c===1?'':`<rect x="${22+c*31}" y="${40+r*42}" width="24" height="24" rx="6"/>`).join('')).join('')}</g>
+    <g class="ia-new"><rect x="53" y="124" width="24" height="24" rx="6" class="ia-k"/><image href="${LOGO}" x="55" y="126" width="20" height="20"/></g>
+    <text x="65" y="158" class="ia-t3 ia-mid ia-lbl">Skills &amp; Drills</text></g>
+  <g class="ia-f"><circle r="11" class="ia-tap"/><circle r="8" class="ia-fin"/></g>
+</svg></div>`;
 function guideBody() {
   const pf = platform(), sep = '<p class="sub ist-note">Your iPhone keeps home screen apps apart from the browser, so open Skills &amp; Drills from your home screen and sign in there.</p>';
   const copy = '<button class="btn big" id="iCopy">Copy the link</button>';
   if (installEvt) return `<p class="sub">One tap and Skills &amp; Drills sits on your ${pf === 'computer' ? 'computer' : 'home screen'}, opening full screen like any other app.</p>
     <button class="btn main big" id="iGo">${pf === 'computer' ? 'Install on this computer' : 'Install the app'}</button>`;
   return {
-    'ios-safari': `<p class="sub">Three taps in Safari and it opens full screen, like any other app.</p>
+    'ios-safari': `<p class="sub">Three taps in Safari and it opens full screen, like any other app.</p>${IOS_ANIM()}
       ${steps([`Tap ${ig('dots')} next to the address bar, then tap <b>Share</b> ${ig('share')}. On older iPhones, tap ${ig('share')} at the bottom of the screen.`,
         `Scroll down and tap <b>Add to Home Screen</b> ${ig('add')}.`, 'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.'])}${sep}`,
     'ios-chrome': `<p class="sub">Three taps in Chrome and it opens full screen, like any other app.</p>
@@ -994,7 +1022,7 @@ function startSession(sess) {
   voice.stop();
   P = sess;
   startPlayer(sess.items.map(it => ({ id: it.id, ver: it.v, sec: it.secs })), sess.name, (full, worked) => finish(sess, full, worked),
-    { rest: S.set.rest || 10, onRest: n => { S.set.rest = n; saveAll(); }, onTv: () => tvSheet(true) });
+    { rest: S.set.rest || 10, onRest: n => { S.set.rest = n; saveAll(); }, onTv: () => tvSheet(true), tvHud: platform() !== 'computer' });
 }
 function finish(sess, full, worked) {
   P = null;

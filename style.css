@@ -552,3 +552,49 @@ html[data-theme="light"] .sh-new .sh-cv svg { stroke: #0a0a0a; }
 html[data-theme="light"] .done .dhero { background: #0a0a0a radial-gradient(circle at 50% 0%, rgba(163,230,53,.18), transparent 60%); border-radius: 24px; padding: 26px 16px 22px; margin: 0 0 14px; }
 html[data-theme="light"] .done .dhero h1 { color: var(--lime); margin: 0; }
 html[data-theme="light"] .done .dhero .sub { color: #a3a3a3; margin: 6px 0 0; }
+/* ---------- iPhone add-to-home-screen animation (9 s loop: ⋯ → Share → Add to Home Screen → Add → icon) ---------- */
+.ia { width: 150px; margin: 14px auto 6px; }
+.ia svg { display: block; width: 100%; height: auto; font-family: Montserrat, system-ui, sans-serif; }
+.ia-body { fill: #2a2a2a; } .ia-scr { fill: #f4f4f5; }
+.ia-card { fill: #e4e4e7; } .ia-lime { fill: #a3e635; } .ia-ln { fill: #3f3f46; } .ia-ln2 { fill: #a1a1aa; } .ia-k { fill: #0a0a0a; }
+.ia-bar { fill: #fff; stroke: #d4d4d8; } .ia-w { fill: #18181b; }
+.ia-url { font-size: 6.5px; fill: #52525b; text-anchor: middle; font-weight: 600; }
+.ia-sheet { fill: #fff; filter: drop-shadow(0 -2px 6px rgba(0,0,0,.18)); }
+.ia-t { font-size: 8.5px; font-weight: 700; fill: #18181b; } .ia-t2 { font-size: 8.5px; font-weight: 600; fill: #3f3f46; }
+.ia-t3 { font-size: 6.5px; fill: #71717a; font-weight: 600; } .ia-t3b { font-size: 8px; fill: #2563eb; font-weight: 600; }
+.ia-mid { text-anchor: middle; } .ia-ic { fill: none; stroke: #18181b; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ia-row rect { fill: transparent; }
+.ia-hit3 rect { fill: transparent; } .ia-add { font-size: 8.5px; font-weight: 800; fill: #2563eb; text-anchor: middle; }
+.ia-grid rect { fill: #d4d4d8; }
+.ia-fin { fill: rgba(10,10,10,.35); stroke: #fff; stroke-width: 2; } .ia-tap { fill: none; stroke: #a3e635; stroke-width: 3; opacity: 0; }
+.ia-a, .ia-b, .ia-c, .ia-d, .ia-e, .ia-f, .ia-tap, .ia-new, .ia-hit1 rect, .ia-hit2 rect, .ia-hit3 rect { animation: 9s infinite both; }
+.ia-a { animation-name: iaA; } .ia-b { animation-name: iaB; } .ia-c { animation-name: iaC; } .ia-d { animation-name: iaD; } .ia-e { animation-name: iaE; }
+.ia-f { animation-name: iaF; animation-timing-function: cubic-bezier(.4,0,.2,1); } .ia-tap { animation-name: iaTap; transform-box: fill-box; transform-origin: center; }
+.ia-hit1 rect { animation-name: iaH1; } .ia-hit2 rect { animation-name: iaH2; } .ia-hit3 rect { animation-name: iaH3; }
+.ia-new { animation-name: iaNew; transform-box: fill-box; transform-origin: center; }
+@keyframes iaA { 0%, 76% { opacity: 1 } 78%, 100% { opacity: 0 } }
+@keyframes iaB { 0%, 22% { opacity: 0; transform: translateY(130px) } 27%, 46% { opacity: 1; transform: none } 50%, 100% { opacity: 0; transform: none } }
+@keyframes iaC { 0%, 46% { opacity: 0; transform: translateY(200px) } 52%, 70% { opacity: 1; transform: none } 73%, 100% { opacity: 0; transform: none } }
+@keyframes iaD { 0%, 70% { opacity: 0 } 73%, 84% { opacity: 1 } 87%, 100% { opacity: 0 } }
+@keyframes iaE { 0%, 84% { opacity: 0 } 87%, 97% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes iaNew { 0%, 87% { opacity: 0; transform: scale(.2) } 91% { opacity: 1; transform: scale(1.15) } 94%, 100% { opacity: 1; transform: scale(1) } }
+@keyframes iaF {
+  0% { transform: translate(110px, 330px); opacity: 0 } 6% { opacity: 1 }
+  14%, 22% { transform: translate(137px, 263px) } 34%, 42% { transform: translate(60px, 192px) }
+  58%, 66% { transform: translate(84px, 230px) } 76%, 82% { transform: translate(127px, 34px); opacity: 1 }
+  86%, 100% { transform: translate(127px, 34px); opacity: 0 } }
+@keyframes iaTap { 0%, 16%, 21%, 37%, 41%, 60%, 65%, 78%, 82%, 100% { opacity: 0; transform: scale(.6) }
+  18%, 39%, 62%, 80% { opacity: 1; transform: scale(1.5) } }
+@keyframes iaH1 { 0%, 38% { fill: transparent } 40%, 46% { fill: #d9f99d } 50%, 100% { fill: transparent } }
+@keyframes iaH2 { 0%, 61% { fill: transparent } 63%, 70% { fill: #d9f99d } 73%, 100% { fill: transparent } }
+@keyframes iaH3 { 0%, 79% { fill: transparent } 81%, 84% { fill: #d9f99d } 87%, 100% { fill: transparent } }
+@media (prefers-reduced-motion: reduce) { .ia { display: none; } }
+
+/* welcome screen: Get the app */
+.gapp { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 360px; margin: 22px auto 0; padding: 12px 14px; border-radius: 16px;
+  background: rgba(163,230,53,.08); border: 1px solid rgba(163,230,53,.45); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.gapp svg { width: 26px; height: 26px; flex: none; fill: none; stroke: #a3e635; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gapp span { flex: 1; display: flex; flex-direction: column; gap: 2px; } .gapp b { font-size: 15px; } .gapp small { font-size: 12.5px; color: #a3a3a3; }
+.gapp i { font-style: normal; font-size: 26px; color: #a3e635; line-height: 1; }
+.ia-sm { font-size: 7px; }
+.ia-t8 { font-size: 8px; } .ia-t5 { font-size: 5.4px; }
